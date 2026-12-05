@@ -4,6 +4,33 @@ import { pool } from '../db/pool.js'
 import { purchaseSummaryResponse } from '../purchases/logic.js'
 
 const router = Router()
+const spendPeriods = {
+  day: { unit: 'hour', count: 24, labelFormat: 'HH24:00', start: "date_trunc('day', now() AT TIME ZONE 'Asia/Manila')", step: '1 hour' },
+  month: { unit: 'day', count: 30, labelFormat: 'Mon DD', start: "date_trunc('day', now() AT TIME ZONE 'Asia/Manila') - interval '29 days'", step: '1 day' },
+  six_months: { unit: 'month', count: 6, labelFormat: 'Mon YY', start: "date_trunc('month', now() AT TIME ZONE 'Asia/Manila') - interval '5 months'", step: '1 month' },
+  twelve_months: { unit: 'month', count: 12, labelFormat: 'Mon YY', start: "date_trunc('month', now() AT TIME ZONE 'Asia/Manila') - interval '11 months'", step: '1 month' },
+} as const
+
+router.get('/dashboard/spending', async (request, response) => {
+  const period = request.query.period
+  if (typeof period !== 'string' || !Object.hasOwn(spendPeriods, period)) throw new ApiError(400, 'INVALID_INPUT', 'Choose a valid spending period.')
+  if (!request.user!.can_view_costs) throw new ApiError(403, 'FORBIDDEN', 'Forbidden.')
+  const config = spendPeriods[period as keyof typeof spendPeriods]
+  const staffFilter = request.user!.role === 'staff' ? 'AND staff_id = $1' : ''
+  const values = request.user!.role === 'staff' ? [request.user!.id] : []
+  const rows = await pool.query(
+    `WITH buckets AS (
+       SELECT generate_series(${config.start}, ${config.start} + interval '${config.step}' * ${config.count - 1}, interval '${config.step}') AS bucket
+     )
+     SELECT to_char(b.bucket, '${config.labelFormat}') AS label,
+            COALESCE(SUM(p.total_amount), 0)::text AS total_amount,
+            count(p.id)::int AS purchase_count
+     FROM buckets b
+     LEFT JOIN purchases p ON date_trunc('${config.unit}', p.created_at AT TIME ZONE 'Asia/Manila') = b.bucket ${staffFilter}
+     GROUP BY b.bucket ORDER BY b.bucket`, values)
+  response.json({ data: rows.rows })
+})
+
 const topProductRanges = {
   day: {
     start: "date_trunc('day', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'Asia/Manila'",

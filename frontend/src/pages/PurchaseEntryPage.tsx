@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api, post } from '../lib/api'
 import { centsToDecimal, formatMoney, toCents } from '../lib/format'
+import { encodeCostAmount } from '../lib/cost-code'
 import type { Product, User } from '../lib/types'
 
 type EntryRow = {
@@ -201,14 +202,14 @@ export function PurchaseEntryPage({ user }: { user: User }) {
     <div className="page-stack">
       <div className="page-heading-row"><h1>Purchase Entry</h1></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {savedReference && <p className="saved-reference" role="status">Purchase saved. Reference: {savedReference}{canViewCosts && savedTotal ? ` · Total: ${formatMoney(savedTotal)}` : ''}</p>}
+      {savedReference && <p className="saved-reference" role="status">Purchase saved. Reference: {savedReference}{canViewCosts && savedTotal ? ` · Total: ${formatMoney(savedTotal)} (${encodeCostAmount(savedTotal)})` : ''}</p>}
 
       <div className="table-frame purchase-entry-frame">
         <table className="purchase-entry-table">
           <thead><tr>
             <th>QTY</th><th>UNIT</th><th>PRODUCT</th><th>PRODUCT CODE</th>
             {canViewCosts && <th>UNIT COST</th>}
-            <th>SELLING PRICE</th>{canViewCosts && <th>TOTAL</th>}<th></th>
+            <th>SELLING PRICE</th>{canViewCosts && <><th>LETTER TOTAL</th><th>NUMBER TOTAL</th></>}<th></th>
           </tr></thead>
           <tbody>{rows.map((row) => {
             const rowTotal = row.product && Number(row.quantity)
@@ -241,7 +242,7 @@ export function PurchaseEntryPage({ user }: { user: User }) {
               <td data-label="Product code">{row.product?.unit_cost_code ?? ''}</td>
               {canViewCosts && <td data-label="Unit cost" className="numeric-cell">{row.product ? formatMoney(row.product.numerical_value) : ''}</td>}
               <td data-label="Selling price" className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
-              {canViewCosts && <td data-label="Total" className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td>}
+              {canViewCosts && <><td data-label="Letter total">{rowTotal ? encodeCostAmount(rowTotal) : ''}</td><td data-label="Number total" className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td></>}
               <td data-label="" className="purchase-remove-cell"><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
             </tr>
           })}</tbody>
@@ -252,7 +253,7 @@ export function PurchaseEntryPage({ user }: { user: User }) {
 
       <div className="purchase-entry-footer">
         <button className="secondary-button" type="button" onClick={addRow}>Add row</button>
-        {canViewCosts && <div className="grand-total"><span>Grand total</span><strong>{formatMoney(centsToDecimal(totalCents))}</strong></div>}
+        {canViewCosts && <div className="grand-total"><span>Grand total · {encodeCostAmount(centsToDecimal(totalCents))}</span><strong>{formatMoney(centsToDecimal(totalCents))}</strong></div>}
         <button className="primary-button" type="button" disabled={pending || !rows.some((row) => row.product && Number(row.quantity) > 0)} onClick={() => void savePurchase()}>{pending ? 'Saving' : 'Save purchase'}</button>
       </div>
     </div>

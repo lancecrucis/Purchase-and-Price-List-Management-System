@@ -121,6 +121,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .confirm-panel p { color: var(--secondary-text); }
 .modal-panel.narrow-editor { width: min(100%,520px); }
 .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.digit-mapping-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; }
+.digit-mapping-grid label { display: grid; gap: 6px; color: var(--secondary-text); font-size: 13px; }
+.digit-mapping-grid input { width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised-surface); color: var(--text); text-align: center; text-transform: uppercase; }
+.digit-mapping-list { display: grid; max-width: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.digit-mapping-list label { display: grid; grid-template-columns: 56px 1fr 64px; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--subtle-border); color: var(--secondary-text); }
+.digit-mapping-list label:last-child { border-bottom: 0; }
+.digit-mapping-list label>span:first-child { color: var(--text); font-weight: 600; }
+.digit-mapping-list input { width: 56px; height: 38px; border: 1px solid var(--border); border-radius: 7px; background: var(--raised-surface); color: var(--text); text-align: center; text-transform: uppercase; }
 .editor-panel label,.filter-row label { display: grid; gap: 7px; color: var(--secondary-text); font-size: 14px; }
 .editor-panel label input,.editor-panel label select { color: var(--text); font-size: 14px; }
 .checkbox-label { display: flex!important; align-items: center; align-self: end; min-height: 38px; gap: 9px!important; color: var(--text)!important; font-size: 14px!important; }
@@ -229,6 +237,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .dashboard-period-total { display: grid; gap: 2px; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
 .dashboard-period-total span { color: var(--secondary-text); font-size: 11px; font-weight: 400; }
 .dashboard-spend-summary { display: grid; justify-items: end; gap: 5px; }
+.spend-period-select { display: flex; align-items: center; gap: 7px; color: var(--secondary-text); font-size: 11px; }
+.spend-period-select select { min-height: 32px; padding: 0 26px 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--raised-surface); color: var(--text); font: inherit; font-size: 12px; }
 .dashboard-trend-indicator { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; text-align: right; }
 .dashboard-trend-indicator i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; }
 .dashboard-chart-wrap { width: 100%; height: 275px; margin-top: 16px; }
@@ -316,6 +326,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .stat-grid { grid-template-columns: 1fr; gap: 10px; }
   .stat-card { min-height: 136px; padding: 22px; }
   .form-grid { grid-template-columns: 1fr; }
+  .digit-mapping-list { width: 100%; }
   .purchase-entry-footer { flex-wrap: wrap; justify-content: space-between; }
   .purchase-entry-footer>.primary-button { flex: 1 1 100%; min-height: 48px; }
   .grand-total { margin-right:auto; }

@@ -74,7 +74,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
         product_name: `${unique} product`,
         category_id: categoryId,
         unit: 'Box',
-        unit_cost_code_id: costCodeId,
+        numerical_value: '10.25',
         selling_price: '16.00',
       }),
     }, adminCookie)
@@ -101,7 +101,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
         product_name: `${unique} product updated`,
         category_id: categoryId,
         unit: 'Each',
-        unit_cost_code_id: costCodeId,
+        numerical_value: '20.50',
         selling_price: '22.00',
       }),
     }, adminCookie)

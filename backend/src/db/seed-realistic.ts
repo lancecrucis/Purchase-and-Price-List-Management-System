@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import type { PoolClient } from 'pg'
 import { pool } from './pool.js'
+import { encodeCostAmount } from '../catalog/cost-code.js'
 
 const categoryName = 'Grocery Items'
 const productsToSeed = [
@@ -56,11 +57,12 @@ async function seedRealisticData() {
 
     const products: Array<{ id: string; name: string; unit: string; code: string; cost: string; price: string }> = []
     for (const item of productsToSeed) {
-      let costCode = await client.query('SELECT id FROM unit_cost_codes WHERE code = $1', [item.code])
+      const encodedCode = encodeCostAmount(item.cost)
+      let costCode = await client.query('SELECT id FROM unit_cost_codes WHERE code = $1', [encodedCode])
       if (!costCode.rowCount) {
         costCode = await client.query(
           'INSERT INTO unit_cost_codes (code, numerical_value) VALUES ($1, $2) RETURNING id',
-          [item.code, item.cost],
+          [encodedCode, item.cost],
         )
       }
 

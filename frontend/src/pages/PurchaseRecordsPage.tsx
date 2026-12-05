@@ -4,6 +4,7 @@ import { SortSelect } from '../components/SortSelect'
 import { api } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import { formatManilaDate, formatMoney } from '../lib/format'
+import { encodeCostAmount } from '../lib/cost-code'
 import type { PageResult, PurchaseDetail, PurchaseSummary, StaffUser, User } from '../lib/types'
 
 export function PurchaseRecordsPage({ user }: { user: User }) {
@@ -49,7 +50,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
     if (dateTo) params.set('date_to', dateTo)
     if (staffId && user.role === 'admin') params.set('staff_id', staffId)
     return downloadAllPages<PurchaseSummary>(`/purchases?${params}`, 'purchase-records.csv', [
-      { label: 'Reference number', value: (row) => row.reference_number }, { label: 'Date and time', value: (row) => formatManilaDate(row.created_at) }, { label: 'Staff', value: (row) => row.staff_name }, { label: 'Items', value: (row) => row.item_count }, ...(user.can_view_costs ? [{ label: 'Total', value: (row: PurchaseSummary) => row.total_amount }] : []),
+      { label: 'Reference number', value: (row) => row.reference_number }, { label: 'Date and time', value: (row) => formatManilaDate(row.created_at) }, { label: 'Staff', value: (row) => row.staff_name }, { label: 'Items', value: (row) => row.item_count }, ...(user.can_view_costs ? [{ label: 'Letter total', value: (row: PurchaseSummary) => encodeCostAmount(row.total_amount) }, { label: 'Number total', value: (row: PurchaseSummary) => row.total_amount }] : []),
     ])
   }
 
@@ -81,22 +82,22 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="table-frame">
         <table>
-          <thead><tr><th>Reference number</th><th>Date and time</th><th>Staff</th><th className="numeric-cell">Items</th>{user.can_view_costs && <th className="numeric-cell">Total</th>}</tr></thead>
+          <thead><tr><th>Reference number</th><th>Date and time</th><th>Staff</th><th className="numeric-cell">Items</th>{user.can_view_costs && <><th>Letter total</th><th className="numeric-cell">Number total</th></>}</tr></thead>
           <tbody>{records?.data.map((record) => <Fragment key={record.id}>
             <tr key={record.id}>
               <td><button className="text-button record-reference" type="button" aria-expanded={expandedId === record.id} onClick={() => void toggleDetails(record.id)}>{record.reference_number}</button></td>
               <td>{formatManilaDate(record.created_at)}</td>
               <td>{record.staff_name ?? ''}</td>
               <td className="numeric-cell">{record.item_count}</td>
-              {user.can_view_costs && <td className="numeric-cell">{formatMoney(record.total_amount)}</td>}
+              {user.can_view_costs && <><td>{encodeCostAmount(record.total_amount)}</td><td className="numeric-cell">{formatMoney(record.total_amount)}</td></>}
             </tr>
             {expandedId === record.id && <tr className="details-row" key={`${record.id}-detail`}><td colSpan={user.can_view_costs ? 5 : 4}>
               {details?.id === record.id && <div className="detail-table-wrap"><table className="detail-table">
-                <thead><tr><th>Product</th><th>Unit</th><th>Product code</th><th>Quantity</th><th>Selling price</th>{user.can_view_costs && <><th>Unit cost</th><th>Total</th></>}</tr></thead>
+                <thead><tr><th>Product</th><th>Unit</th><th>Product code</th><th>Quantity</th><th>Selling price</th>{user.can_view_costs && <><th>Unit cost</th><th>Letter total</th><th>Number total</th></>}</tr></thead>
                 <tbody>{details.items.map((item) => <tr key={item.id}>
                   <td>{item.product_name_snapshot}</td><td>{item.unit_snapshot}</td><td>{item.unit_cost_code_snapshot}</td>
                   <td className="numeric-cell">{item.quantity}</td><td className="numeric-cell">{formatMoney(item.selling_price_snapshot)}</td>
-                  {user.can_view_costs && <><td className="numeric-cell">{formatMoney(item.numerical_unit_cost_snapshot)}</td><td className="numeric-cell">{formatMoney(item.total_amount)}</td></>}
+                  {user.can_view_costs && <><td className="numeric-cell">{formatMoney(item.numerical_unit_cost_snapshot)}</td><td>{encodeCostAmount(item.total_amount)}</td><td className="numeric-cell">{formatMoney(item.total_amount)}</td></>}
                 </tr>)}</tbody>
               </table></div>}
             </td></tr>}

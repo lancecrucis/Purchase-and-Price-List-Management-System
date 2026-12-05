@@ -5,16 +5,29 @@ import { idSchema, moneySchema, paginationSchema, sortSchema, withPage } from '.
 import { requireAdmin } from '../auth/middleware.js'
 import { productCostColumn } from './visibility.js'
 import { pool } from '../db/pool.js'
+import { encodeCostAmount } from './cost-code.js'
 
 const router = Router()
 const productSchema = z.object({
   product_name: z.string().trim().min(1).max(180),
   category_id: idSchema,
   unit: z.string().trim().min(1).max(40),
-  unit_cost_code_id: idSchema,
+  numerical_value: moneySchema,
   selling_price: moneySchema,
 })
 const searchSchema = z.object({ q: z.string().trim().min(1).max(120) })
+
+async function ensureCostCodeId(value: string) {
+  const rows = await pool.query('SELECT digit, letter FROM cost_digit_mapping ORDER BY digit')
+  const code = encodeCostAmount(value, rows.rows.map((row) => row.letter))
+  const result = await pool.query(
+    `INSERT INTO unit_cost_codes (code, numerical_value) VALUES ($1, $2)
+     ON CONFLICT (code) DO UPDATE SET numerical_value = EXCLUDED.numerical_value, updated_at = now()
+     RETURNING id`,
+    [code, value],
+  )
+  return result.rows[0].id as string
+}
 
 router.get('/products/search', async (request, response) => {
   const { q } = parseInput(searchSchema, request.query)
@@ -73,12 +86,13 @@ router.get('/products', async (request, response) => {
 
 router.post('/products', requireAdmin, async (request, response) => {
   const input = parseInput(productSchema, request.body)
+  const costCodeId = await ensureCostCodeId(input.numerical_value)
   const result = await pool.query(
     `INSERT INTO products (product_name, category_id, unit, unit_cost_code_id, selling_price)
      VALUES ($1, $2, $3, $4, $5)
      RETURNING id, product_name, category_id, unit, unit_cost_code_id, selling_price::text AS selling_price,
                is_active, created_at, updated_at`,
-    [input.product_name, input.category_id, input.unit, input.unit_cost_code_id, input.selling_price],
+    [input.product_name, input.category_id, input.unit, costCodeId, input.selling_price],
   )
   response.status(201).json({ data: result.rows[0] })
 })
@@ -86,13 +100,14 @@ router.post('/products', requireAdmin, async (request, response) => {
 router.put('/products/:id', requireAdmin, async (request, response) => {
   const id = parseInput(idSchema, request.params.id)
   const input = parseInput(productSchema, request.body)
+  const costCodeId = await ensureCostCodeId(input.numerical_value)
   const result = await pool.query(
     `UPDATE products SET product_name = $1, category_id = $2, unit = $3, unit_cost_code_id = $4,
        selling_price = $5, updated_at = now()
      WHERE id = $6 AND is_active = true
      RETURNING id, product_name, category_id, unit, unit_cost_code_id, selling_price::text AS selling_price,
                is_active, created_at, updated_at`,
-    [input.product_name, input.category_id, input.unit, input.unit_cost_code_id, input.selling_price, id],
+    [input.product_name, input.category_id, input.unit, costCodeId, input.selling_price, id],
   )
   if (!result.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')
   response.json({ data: result.rows[0] })
