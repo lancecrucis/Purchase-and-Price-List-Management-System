@@ -24,6 +24,11 @@ export default function App() {
   const userId = user?.id
 
   useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (icon) icon.href = theme === 'dark' ? '/purchase-logo-dark.png' : '/purchase-logo.png'
+  }, [theme])
+
+  useEffect(() => {
     let active = true
     api<{ user: User }>('/auth/session')
       .then(({ user: currentUser }) => { if (active) setUser(currentUser) })
@@ -80,7 +85,10 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-name">Purchase system</span>
+          <img className="brand-logo" src={theme === 'dark' ? '/purchase-logo-dark.png' : '/purchase-logo.png'} alt="" />
+          <span className="brand-copy">
+            <span className="brand-name">Purchase &amp; Price Manager</span>
+          </span>
         </div>
         <nav className="main-navigation" aria-label="Main navigation">
           {navigation.map((item) => (
@@ -94,10 +102,10 @@ export default function App() {
               {item}
             </button>
           ))}
-          <button className="navigation-item navigation-logout" type="button" onClick={() => void logout()}>
-            Log out
-          </button>
         </nav>
+        <button className="navigation-item navigation-logout" type="button" onClick={() => void logout()}>
+          Log out
+        </button>
       </aside>
 
       <div className="workspace">

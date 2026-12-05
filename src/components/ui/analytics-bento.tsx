@@ -68,7 +68,7 @@ export function AnalyticsBento({ data, canViewCosts }: AnalyticsBentoProps) {
 
   return (
     <section className="analytics-grid" aria-label="Purchase analytics for the last six months">
-      {canViewCosts && <article className="analytics-card">
+      {canViewCosts && <article className="analytics-card analytics-card-spend">
         <div className="analytics-card-heading">
           <div><p className="analytics-eyebrow">Last six months</p><h2>Purchase spend</h2></div>
           <span className="analytics-trend">{current && previous ? monthChange(Number(current.total_amount ?? 0), Number(previous.total_amount ?? 0)) : ''}</span>
@@ -78,7 +78,7 @@ export function AnalyticsBento({ data, canViewCosts }: AnalyticsBentoProps) {
         <div className="analytics-month-labels">{months.map((month) => <span key={month.month}>{monthLabel(month.month)}</span>)}</div>
       </article>}
 
-      <article className="analytics-card">
+      <article className="analytics-card analytics-card-activity">
         <div className="analytics-card-heading">
           <div><p className="analytics-eyebrow">Last six months</p><h2>Purchase activity</h2></div>
           <span className="analytics-trend">{current && previous ? monthChange(current.purchase_count, previous.purchase_count) : ''}</span>
@@ -93,12 +93,12 @@ export function AnalyticsBento({ data, canViewCosts }: AnalyticsBentoProps) {
         </div>
       </article>
 
-      <article className="analytics-card analytics-recent-card">
+      <article className="analytics-card analytics-recent-card analytics-card-recent">
         <div className="analytics-card-heading"><div><p className="analytics-eyebrow">Latest activity</p><h2>Recent purchases</h2></div></div>
         <RecentPurchases purchases={data.recent_purchases} />
       </article>
 
-      <article className="analytics-card analytics-summary-card">
+      <article className="analytics-card analytics-summary-card analytics-card-summary">
         <p className="analytics-eyebrow">Catalog and records</p>
         <div className="analytics-summary-row"><span>Active products</span><strong>{data.total_products.toLocaleString()}</strong></div>
         <div className="analytics-summary-row"><span>All-time purchase records</span><strong>{data.total_purchase_records.toLocaleString()}</strong></div>
