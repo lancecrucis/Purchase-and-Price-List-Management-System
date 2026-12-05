@@ -15,8 +15,7 @@
     "db:migrate": "npm run db:migrate --workspace backend",
     "db:seed": "npm run db:seed --workspace backend",
     "db:reset-admin-password": "npm run db:reset-admin-password --workspace backend",
-    "db:seed-demo": "npm run db:seed-demo --workspace backend",
-    "db:remove-demo": "npm run db:remove-demo --workspace backend"
+    "db:seed-realistic": "npm run db:seed-realistic --workspace backend"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

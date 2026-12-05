@@ -8,6 +8,11 @@ export const paginationSchema = z.object({
   search: z.string().trim().max(120).default(''),
 })
 
+export const sortSchema = z.object({
+  sort_by: z.string().max(40).optional(),
+  sort_direction: z.enum(['asc', 'desc']).optional(),
+})
+
 export function withPage<T>(rows: T[], page: number, pageSize: number, total: number) {
   return { data: rows, page, page_size: pageSize, total }
 }

@@ -22,18 +22,19 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Product[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
+  const [searched, setSearched] = useState(false)
 
   useEffect(() => {
     const value = query.trim()
     if (!value) {
-      const timer = window.setTimeout(() => setResults([]), 0)
+      const timer = window.setTimeout(() => { setResults([]); setSearched(false) }, 0)
       return () => window.clearTimeout(timer)
     }
 
     const timer = window.setTimeout(() => {
       api<{ data: Product[] }>(`/products/search?q=${encodeURIComponent(value)}`)
-        .then(({ data }) => { setResults(data); setActiveIndex(0) })
-        .catch(() => setResults([]))
+        .then(({ data }) => { setResults(data); setActiveIndex(0); setSearched(true) })
+        .catch(() => { setResults([]); setSearched(true) })
     }, 250)
     return () => window.clearTimeout(timer)
   }, [query])
@@ -75,9 +76,10 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
           onClick={() => onSelect(product)}
         >
           <span>{product.product_name}</span>
-          <span className="search-result-meta">{product.category_name}</span>
+          <span className="search-result-meta">{product.category_name} · {product.unit_cost_code}</span>
         </button>)}
       </div>}
+      {searched && results.length === 0 && <p className="search-empty">No products found. Try a product name or code.</p>}
     </div>
   )
 }
@@ -87,6 +89,7 @@ export function PurchaseEntryPage({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [savedReference, setSavedReference] = useState('')
+  const [savedTotal, setSavedTotal] = useState<string | undefined>()
   const quantityRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const searchRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const canViewCosts = user.can_view_costs
@@ -131,14 +134,16 @@ export function PurchaseEntryPage({ user }: { user: User }) {
     setPending(true)
     setError('')
     setSavedReference('')
+    setSavedTotal(undefined)
     try {
-      const result = await post<{ data: { reference_number: string } }>('/purchases', {
+      const result = await post<{ data: { reference_number: string; total_amount?: string } }>('/purchases', {
         items: items.map((row) => ({ product_id: row.product!.id, quantity: Number(row.quantity) })),
       })
       setSavedReference(result.data.reference_number)
+      setSavedTotal(result.data.total_amount)
       setRows([newRow()])
     } catch {
-      setError('Unable to save purchase.')
+      setError('Could not save the purchase. Check the quantities and try again.')
     } finally {
       setPending(false)
     }
@@ -153,12 +158,12 @@ export function PurchaseEntryPage({ user }: { user: User }) {
     <div className="page-stack">
       <div className="page-heading-row"><h1>Purchase Entry</h1></div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      {savedReference && <p className="saved-reference" role="status">{savedReference}</p>}
+      {savedReference && <p className="saved-reference" role="status">Purchase saved. Reference: {savedReference}{canViewCosts && savedTotal ? ` · Total: ${formatMoney(savedTotal)}` : ''}</p>}
 
       <div className="table-frame purchase-entry-frame">
         <table className="purchase-entry-table">
           <thead><tr>
-            <th>QTY</th><th>UNIT</th><th>PRODUCT</th><th>CODE</th>
+            <th>QTY</th><th>UNIT</th><th>PRODUCT</th><th>PRODUCT CODE</th>
             {canViewCosts && <th>UNIT COST</th>}
             <th>SELLING PRICE</th>{canViewCosts && <th>TOTAL</th>}<th></th>
           </tr></thead>
@@ -190,11 +195,13 @@ export function PurchaseEntryPage({ user }: { user: User }) {
               {canViewCosts && <td className="numeric-cell">{row.product ? formatMoney(row.product.numerical_value) : ''}</td>}
               <td className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
               {canViewCosts && <td className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td>}
-              <td><button className="close-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>×</button></td>
+              <td><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
             </tr>
           })}</tbody>
         </table>
       </div>
+
+      <p className="form-hint">Search by product name or code. Select a product, enter its quantity, then use “Add row” for another item.</p>
 
       <div className="purchase-entry-footer">
         <button className="secondary-button" type="button" onClick={addRow}>Add row</button>

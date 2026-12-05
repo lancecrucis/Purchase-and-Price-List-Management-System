@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt'
 import { Router } from 'express'
 import { z } from 'zod'
 import { ApiError, parseInput } from '../api/errors.js'
-import { idSchema, paginationSchema, withPage } from '../api/schemas.js'
+import { idSchema, paginationSchema, sortSchema, withPage } from '../api/schemas.js'
 import { requireAdmin } from '../auth/middleware.js'
 import { pool } from '../db/pool.js'
 
@@ -23,15 +23,18 @@ const updateUserSchema = z.object({
 router.use('/users', requireAdmin)
 
 router.get('/users', async (request, response) => {
-  const query = parseInput(paginationSchema, request.query)
+  const query = parseInput(paginationSchema.extend(sortSchema.shape), request.query)
   const offset = (query.page - 1) * query.page_size
   const pattern = `%${query.search}%`
+  const sortColumns: Record<string, string> = { username: 'lower(username)', code_name: 'lower(code_name)', costs: 'can_view_costs', status: 'is_active' }
+  const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'lower(code_name)'
+  const orderDirection = query.sort_direction === 'desc' ? 'DESC' : 'ASC'
   const result = await pool.query(
     `SELECT id, username, code_name, role, can_view_costs, is_active, created_at,
             count(*) OVER()::int AS total
      FROM users
      WHERE role = 'staff' AND ($1 = '' OR username ILIKE $2 OR code_name ILIKE $2)
-     ORDER BY lower(code_name), id LIMIT $3 OFFSET $4`,
+     ORDER BY ${orderColumn} ${orderDirection}, id LIMIT $3 OFFSET $4`,
     [query.search, pattern, query.page_size, offset],
   )
   const data = result.rows.map((row) => {

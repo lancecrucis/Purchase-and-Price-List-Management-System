@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { ApiError, parseInput } from '../api/errors.js'
-import { idSchema, moneySchema, paginationSchema, withPage } from '../api/schemas.js'
+import { idSchema, moneySchema, paginationSchema, sortSchema, withPage } from '../api/schemas.js'
 import { requireAdmin } from '../auth/middleware.js'
 import { productCostColumn } from './visibility.js'
 import { pool } from '../db/pool.js'
@@ -25,8 +25,8 @@ router.get('/products/search', async (request, response) => {
      FROM products p
      JOIN categories c ON c.id = p.category_id
      JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
-     WHERE p.is_active = true AND p.product_name ILIKE $1
-     ORDER BY (p.product_name ILIKE $2) DESC, similarity(p.product_name, $3) DESC, lower(p.product_name)
+     WHERE p.is_active = true AND (p.product_name ILIKE $1 OR cc.code ILIKE $1)
+     ORDER BY (p.product_name ILIKE $2 OR cc.code ILIKE $2) DESC, similarity(p.product_name, $3) DESC, lower(p.product_name)
      LIMIT 20`,
     [`%${q}%`, `${q}%`, q],
   )
@@ -34,7 +34,7 @@ router.get('/products/search', async (request, response) => {
 })
 
 router.get('/products', async (request, response) => {
-  const query = parseInput(paginationSchema.extend({
+  const query = parseInput(paginationSchema.extend(sortSchema.shape).extend({
     category_id: idSchema.optional(),
   }), request.query)
   const offset = (query.page - 1) * query.page_size
@@ -43,7 +43,7 @@ router.get('/products', async (request, response) => {
 
   if (query.search) {
     values.push(`%${query.search}%`)
-    conditions.push(`p.product_name ILIKE $${values.length}`)
+    conditions.push(`(p.product_name ILIKE $${values.length} OR cc.code ILIKE $${values.length})`)
   }
   if (query.category_id) {
     values.push(query.category_id)
@@ -51,7 +51,10 @@ router.get('/products', async (request, response) => {
   }
 
   const where = conditions.join(' AND ')
-  const count = await pool.query(`SELECT count(*)::int AS total FROM products p WHERE ${where}`, values)
+  const sortColumns: Record<string, string> = { product: 'lower(p.product_name)', category: 'lower(c.name)', unit: 'lower(p.unit)', code: 'lower(cc.code)', selling_price: 'p.selling_price', unit_cost: 'cc.numerical_value' }
+  const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'lower(p.product_name)'
+  const orderDirection = query.sort_direction === 'desc' ? 'DESC' : 'ASC'
+  const count = await pool.query(`SELECT count(*)::int AS total FROM products p JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id WHERE ${where}`, values)
   values.push(query.page_size, offset)
   const result = await pool.query(
     `SELECT p.id, p.product_name, p.category_id, c.name AS category_name, p.unit,
@@ -61,7 +64,7 @@ router.get('/products', async (request, response) => {
      JOIN categories c ON c.id = p.category_id
      JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
      WHERE ${where}
-     ORDER BY lower(p.product_name), p.id
+     ORDER BY ${orderColumn} ${orderDirection}, p.id
      LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values,
   )

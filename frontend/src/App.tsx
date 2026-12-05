@@ -110,7 +110,6 @@ export default function App() {
 
       <div className="workspace">
         <header className="topbar">
-          <span className="topbar-title">{page}</span>
           <button
             className="theme-toggle"
             type="button"

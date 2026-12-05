@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { ApiError, parseInput } from '../api/errors.js'
-import { idSchema, paginationSchema, withPage } from '../api/schemas.js'
+import { idSchema, paginationSchema, sortSchema, withPage } from '../api/schemas.js'
 import { pool } from '../db/pool.js'
 import {
   centsToMoney,
@@ -25,7 +25,7 @@ const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const parsed = new Date(`${value}T00:00:00.000Z`)
   return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value
 })
-const recordsQuerySchema = paginationSchema.extend({
+const recordsQuerySchema = paginationSchema.extend(sortSchema.shape).extend({
   date_from: dateSchema.optional(),
   date_to: dateSchema.optional(),
   staff_id: idSchema.optional(),
@@ -136,6 +136,9 @@ router.get('/purchases', async (request, response) => {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const sortColumns: Record<string, string> = { reference: 'p.reference_number', date: 'p.created_at', staff: 'lower(u.code_name)', items: 'item_count', total: 'p.total_amount' }
+  const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'p.created_at'
+  const orderDirection = query.sort_direction === 'asc' ? 'ASC' : 'DESC'
   const count = await pool.query(`SELECT count(*)::int AS total FROM purchases p ${where}`, values)
   const offset = (query.page - 1) * query.page_size
   const pageValues = [...values, query.page_size, offset]
@@ -146,7 +149,7 @@ router.get('/purchases', async (request, response) => {
             ${costColumn}
      FROM purchases p JOIN users u ON u.id = p.staff_id
      ${where}
-     ORDER BY p.created_at DESC, p.id DESC
+     ORDER BY ${orderColumn} ${orderDirection}, p.id DESC
      LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}`,
     pageValues,
   )

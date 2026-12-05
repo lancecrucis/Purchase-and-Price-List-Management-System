@@ -2,60 +2,60 @@ import 'dotenv/config'
 import type { PoolClient } from 'pg'
 import { pool } from './pool.js'
 
-const demoCategoryName = '[DEMO] Organic groceries'
-const demoProducts = [
-  { name: 'DEMO — Organic Rolled Oats', unit: 'pack', code: 'DEMO-OATS', cost: '185.00', price: '260.00' },
-  { name: 'DEMO — Coconut Milk', unit: 'can', code: 'DEMO-COCO', cost: '78.50', price: '110.00' },
-  { name: 'DEMO — Dried Mangoes', unit: 'pack', code: 'DEMO-MANGO', cost: '240.00', price: '330.00' },
-  { name: 'DEMO — Brown Rice', unit: 'bag', code: 'DEMO-RICE', cost: '95.00', price: '140.00' },
+const categoryName = 'Grocery Items'
+const productsToSeed = [
+  { name: 'Jasmine Rice 5 kg', unit: 'bag', code: 'RICE-5KG', cost: '285.00', price: '349.00' },
+  { name: 'Canned Tuna in Oil 155 g', unit: 'can', code: 'TUNA-155G', cost: '48.00', price: '65.00' },
+  { name: 'Instant Noodles Chicken 60 g', unit: 'pack', code: 'NOOD-CHKN', cost: '12.50', price: '18.00' },
+  { name: 'Granulated Sugar 1 kg', unit: 'bag', code: 'SUGAR-1KG', cost: '62.00', price: '79.00' },
+  { name: 'All-Purpose Flour 1 kg', unit: 'bag', code: 'FLOUR-1KG', cost: '58.00', price: '75.00' },
+  { name: 'Peanut Butter Creamy 340 g', unit: 'jar', code: 'PBT-340G', cost: '118.00', price: '155.00' },
+  { name: 'Bottled Water 500 ml', unit: 'bottle', code: 'WATER-500', cost: '9.00', price: '15.00' },
+  { name: 'Potato Chips Original 100 g', unit: 'pack', code: 'CHIPS-100G', cost: '42.00', price: '59.00' },
 ] as const
 
 const monthlyPurchases = [
   [{ product: 0, quantity: 8 }, { product: 3, quantity: 5 }],
-  [{ product: 1, quantity: 10 }, { product: 2, quantity: 3 }],
-  [{ product: 0, quantity: 12 }, { product: 2, quantity: 4 }],
-  [{ product: 3, quantity: 10 }, { product: 1, quantity: 8 }],
+  [{ product: 1, quantity: 10 }, { product: 6, quantity: 3 }],
+  [{ product: 4, quantity: 12 }, { product: 2, quantity: 4 }],
+  [{ product: 7, quantity: 10 }, { product: 5, quantity: 8 }],
   [{ product: 2, quantity: 6 }, { product: 0, quantity: 10 }],
-  [{ product: 1, quantity: 12 }, { product: 3, quantity: 8 }],
-  [{ product: 0, quantity: 6 }, { product: 1, quantity: 6 }],
-  [{ product: 2, quantity: 5 }, { product: 3, quantity: 12 }],
+  [{ product: 6, quantity: 12 }, { product: 3, quantity: 8 }],
+  [{ product: 5, quantity: 6 }, { product: 1, quantity: 6 }],
+  [{ product: 7, quantity: 5 }, { product: 4, quantity: 12 }],
   [{ product: 0, quantity: 14 }, { product: 2, quantity: 3 }],
-  [{ product: 1, quantity: 10 }, { product: 3, quantity: 10 }],
-  [{ product: 2, quantity: 7 }, { product: 0, quantity: 8 }],
-  [{ product: 3, quantity: 15 }, { product: 1, quantity: 6 }],
+  [{ product: 3, quantity: 10 }, { product: 7, quantity: 10 }],
+  [{ product: 5, quantity: 7 }, { product: 6, quantity: 8 }],
+  [{ product: 4, quantity: 15 }, { product: 1, quantity: 6 }],
 ] as const
 
-async function removeDemoData(client: PoolClient) {
-  await client.query(`DELETE FROM purchases WHERE reference_number LIKE 'DEMO-WALKTHROUGH-%'`)
-  await client.query(`DELETE FROM products WHERE product_name LIKE 'DEMO — %'`)
-  await client.query(`DELETE FROM unit_cost_codes WHERE code LIKE 'DEMO-%'`)
-  await client.query('DELETE FROM categories WHERE name = $1', [demoCategoryName])
+async function resetCatalogAndPurchases(client: PoolClient) {
+  await client.query('DELETE FROM purchase_items')
+  await client.query('DELETE FROM purchases')
+  await client.query('DELETE FROM products')
+  await client.query('DELETE FROM unit_cost_codes')
+  await client.query('DELETE FROM categories')
 }
 
-async function seedDemo() {
+async function seedRealisticData() {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
 
-    if (process.argv.includes('--remove')) {
-      await removeDemoData(client)
-      await client.query('COMMIT')
-      console.log('Removed demo purchases, products, cost codes, and category.')
-      return
-    }
+    if (process.argv.includes('--reset')) await resetCatalogAndPurchases(client)
 
     const admin = await client.query(
       `SELECT id FROM users WHERE role = 'admin' AND is_active = true ORDER BY id LIMIT 1`,
     )
-    if (!admin.rowCount) throw new Error('Create an active admin account before seeding demo data.')
+    if (!admin.rowCount) throw new Error('Create an active admin account before loading the grocery catalog.')
 
-    let category = await client.query('SELECT id FROM categories WHERE lower(name) = lower($1)', [demoCategoryName])
+    let category = await client.query('SELECT id FROM categories WHERE lower(name) = lower($1)', [categoryName])
     if (!category.rowCount) {
-      category = await client.query('INSERT INTO categories (name) VALUES ($1) RETURNING id', [demoCategoryName])
+      category = await client.query('INSERT INTO categories (name) VALUES ($1) RETURNING id', [categoryName])
     }
 
     const products: Array<{ id: string; name: string; unit: string; code: string; cost: string; price: string }> = []
-    for (const item of demoProducts) {
+    for (const item of productsToSeed) {
       let costCode = await client.query('SELECT id FROM unit_cost_codes WHERE code = $1', [item.code])
       if (!costCode.rowCount) {
         costCode = await client.query(
@@ -89,7 +89,7 @@ async function seedDemo() {
            FROM (SELECT date_trunc('month', CURRENT_DATE) + ($1::int * interval '1 month') AS month_start) AS month_date`,
           [monthOffset],
         )
-        const reference = `DEMO-WALKTHROUGH-${date.rows[0].month_key}-${String(index + 1).padStart(2, '0')}`
+        const reference = `PO-${date.rows[0].month_key}-${String(index + 1).padStart(2, '0')}`
         const exists = await client.query('SELECT 1 FROM purchases WHERE reference_number = $1', [reference])
         if (exists.rowCount) continue
 
@@ -119,8 +119,7 @@ async function seedDemo() {
     }
 
     await client.query('COMMIT')
-    console.log(`Demo catalog is ready. Added ${createdCount} purchase records; rerunning is safe.`)
-    console.log('To remove demo-only records later, run: npm run db:remove-demo')
+    console.log(`Realistic grocery catalog is ready. Added ${createdCount} purchase records.`)
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
@@ -129,9 +128,9 @@ async function seedDemo() {
   }
 }
 
-seedDemo()
+seedRealisticData()
   .catch((error: unknown) => {
-    console.error('Demo data seed failed')
+    console.error('Grocery catalog setup failed')
     console.error(error instanceof Error ? error.message : 'Unknown error')
     process.exitCode = 1
   })

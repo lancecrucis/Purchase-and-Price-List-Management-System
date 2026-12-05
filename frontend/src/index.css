@@ -41,7 +41,7 @@ button:disabled { cursor: default; opacity: 0.48; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); border: 0; }
 .session-screen { min-height: 100vh; background: var(--page); }
 .app-shell { display: grid; grid-template-columns: 288px minmax(0,1fr); min-height: 100vh; background: var(--page); }
-.sidebar { display: flex; flex-direction: column; gap: 26px; padding: 30px 22px 24px; border-right: 1px solid var(--border); background: var(--page); }
+.sidebar { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 26px; padding: 30px 22px 24px; border-right: 1px solid var(--border); background: var(--page); overflow-y: auto; align-self: start; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 2px 12px; }
 .brand-logo { width: 48px; height: 48px; flex: 0 0 auto; border: 1px solid var(--border); border-radius: 12px; object-fit: cover; box-shadow: 0 3px 10px rgb(0 0 0 / 18%); }
 .brand-copy { display: grid; min-width: 0; gap: 3px; }
@@ -55,8 +55,7 @@ button:disabled { cursor: default; opacity: 0.48; }
 .navigation-item-active:hover { border-color: var(--text); background: var(--text); color: var(--page); }
 .navigation-logout { margin-top: auto; flex: 0 0 auto; }
 .workspace { display: grid; grid-template-rows: 72px minmax(0,1fr); min-width: 0; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 42px; border-bottom: 1px solid var(--border); }
-.topbar-title { color: var(--secondary-text); font-size: 14px; font-weight: 500; }
+.topbar { display: flex; align-items: center; justify-content: flex-end; gap: 20px; padding: 0 42px; border-bottom: 1px solid var(--border); }
 .theme-toggle, .secondary-button, .primary-button, .pagination button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; padding: 0 15px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised-surface); color: var(--text); cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; transition: background-color 160ms ease, border-color 160ms ease; }
 .theme-toggle:hover, .secondary-button:hover, .pagination button:not(:disabled):hover { background: var(--hover-surface); }
 .primary-button { border-color: var(--text); background: var(--text); color: var(--page); }
@@ -82,6 +81,13 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th,td { min-height: 48px; padding: 13px 16px; border-bottom: 1px solid var(--subtle-border); vertical-align: middle; }
 th { color: var(--secondary-text); font-size: 12px; font-weight: 500; letter-spacing: .015em; white-space: nowrap; }
 td { color: var(--text); font-size: 14px; }
+tbody tr { transition: background-color 120ms ease; }
+tbody tr:hover { background: var(--hover-surface); }
+thead th { height: 48px; background: var(--surface); }
+.sort-button { min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: inherit; font-weight: inherit; letter-spacing: inherit; }
+.sort-button:hover { color: var(--text); }
+.sort-button span { color: var(--text); }
+.table-tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--secondary-text); font-size: 13px; }
 tbody tr:last-child td { border-bottom: 0; }
 .numeric-cell { text-align: right; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--secondary-text); font-size: 14px; }
@@ -95,6 +101,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .search-field input::placeholder,.product-search-cell>input::placeholder { color: var(--secondary-text); }
 .editor-panel { display: grid; gap: 18px; padding: 22px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
 .editor-panel.narrow-editor { width: min(100%,520px); }
+.modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 24px; background: rgb(0 0 0 / 48%); }
+.modal-panel { width: min(100%,680px); max-height: min(90dvh,800px); overflow-y: auto; box-shadow: 0 24px 80px rgb(0 0 0 / 24%); }
+.modal-panel.narrow-editor { width: min(100%,520px); }
 .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .editor-panel label,.filter-row label { display: grid; gap: 7px; color: var(--secondary-text); font-size: 14px; }
 .editor-panel label input,.editor-panel label select { color: var(--text); font-size: 14px; }
@@ -102,6 +111,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .checkbox-label input { width: 16px!important; min-height: 16px!important; accent-color: var(--text); }
 .form-error { color: var(--secondary-text); font-size: 14px; }
 .saved-reference { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.form-hint,.search-empty { color: var(--secondary-text); font-size: 13px; }
 .filter-row { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; }
 .filter-row label { min-width: 160px; }
 .details-row>td { padding: 0; background: var(--surface); }
@@ -118,6 +128,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .close-button:hover { background: var(--hover-surface); color: var(--text); }
 .product-search-cell { position: relative; min-width: 210px; }
 .search-results { position: absolute; z-index: 5; top: calc(100% + 5px); right: 0; left: 0; max-height: 320px; overflow: auto; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised-surface); }
+.search-empty { margin: 6px 0 0; }
 .search-result { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); text-align: left; cursor: pointer; font-size: 13px; }
 .search-result:hover,.search-result-active { background: var(--surface); }
 .search-result-meta { color: var(--secondary-text); font-size: 12px; white-space: nowrap; }
@@ -153,12 +164,16 @@ tbody tr:last-child td { border-bottom: 0; }
 .analytics-value { font-size: 30px; font-weight: 500; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .analytics-value-unit { color: var(--secondary-text); font-size: 14px; font-weight: 400; letter-spacing: 0; }
 .analytics-card svg { color: var(--text); }
+.chart-gridline { stroke: currentColor; stroke-opacity: .14; stroke-width: .5; vector-effect: non-scaling-stroke; }
+.chart-point { cursor: help; outline: none; }
+.chart-point:hover,.chart-point:focus { r: 3.4; stroke: var(--raised-surface); stroke-width: 1.5; }
 .analytics-month-labels { display: flex; justify-content: space-between; color: var(--secondary-text); font-size: 12px; }
 .analytics-bars { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); align-items: end; gap: 12px; height: 126px; }
 .analytics-bar-column { display: grid; grid-template-rows: 18px minmax(0,1fr) 18px; align-items: end; gap: 5px; height: 100%; text-align: center; }
 .analytics-bar-value,.analytics-month-name { color: var(--secondary-text); font-size: 12px; }
 .analytics-bar-track { display: flex; height: 100%; align-items: end; justify-content: center; }
 .analytics-bar { width: min(100%,30px); min-height: 2px; border-radius: 5px 5px 2px 2px; background: var(--text); transition: height 300ms ease; }
+.analytics-bar-column:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; border-radius: 5px; }
 .analytics-recent-card { gap: 10px; }
 .analytics-list { display: grid; list-style: none; margin: 0; padding: 0; }
 .analytics-list-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--subtle-border); }
@@ -206,7 +221,7 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 @media (max-width:680px) {
   .app-shell { display: block; }
-  .sidebar { gap: 18px; padding: 18px 18px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar { position: sticky; z-index: 10; top: 0; height: auto; gap: 18px; padding: 18px 18px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
   .brand { padding: 0 2px; }
   .brand-logo { width: 40px; height: 40px; border-radius: 10px; }
   .brand-name { font-size: 14px; }
