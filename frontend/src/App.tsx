@@ -18,6 +18,7 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [page, setPage] = useState<Page>('Dashboard')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   )
@@ -83,7 +84,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside id="app-sidebar" className={`sidebar${menuOpen ? ' sidebar-open' : ''}`}>
         <div className="brand">
           <img className="brand-logo" src={theme === 'dark' ? '/purchase-logo-dark.png' : '/purchase-logo.png'} alt="" />
           <span className="brand-copy">
@@ -97,9 +98,9 @@ export default function App() {
               type="button"
               aria-current={page === item ? 'page' : undefined}
               key={item}
-              onClick={() => setPage(item)}
+              onClick={() => { setPage(item); setMenuOpen(false) }}
             >
-              {item}
+              {item === 'Users' ? 'Staff' : item}
             </button>
           ))}
         </nav>
@@ -107,9 +108,13 @@ export default function App() {
           Log out
         </button>
       </aside>
+      {menuOpen && <button className="sidebar-backdrop" type="button" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
 
       <div className="workspace">
         <header className="topbar">
+          <button className="mobile-menu-button" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="app-sidebar" onClick={() => setMenuOpen((open) => !open)}>
+            {menuOpen ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}
+          </button>
           <button
             className="theme-toggle"
             type="button"
@@ -122,7 +127,7 @@ export default function App() {
         </header>
 
         <main className="main-content" key={page}>
-          {page === 'Dashboard' && <DashboardPage onNavigate={setPage} canViewCosts={user.can_view_costs} />}
+          {page === 'Dashboard' && <DashboardPage canViewCosts={user.can_view_costs} />}
           {page === 'Price List' && <PriceListPage user={user} />}
           {page === 'Purchase Entry' && <PurchaseEntryPage user={user} />}
           {page === 'Purchase Records' && <PurchaseRecordsPage user={user} />}

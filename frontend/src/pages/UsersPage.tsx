@@ -26,6 +26,8 @@ export function UsersPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [statusPendingId, setStatusPendingId] = useState<string | null>(null)
+  const [staffToDeactivate, setStaffToDeactivate] = useState<StaffUser | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250)
@@ -91,22 +93,26 @@ export function UsersPage() {
     }
   }
 
-  async function deactivate(user: StaffUser) {
-    if (!window.confirm('Deactivate this user?')) return
-    try {
-      await remove(`/users/${user.id}`)
-      await loadUsers()
-    } catch {
-      setError('Unable to deactivate user.')
+  async function toggleStatus(user: StaffUser) {
+    if (user.is_active) {
+      setStaffToDeactivate(user)
+      return
     }
+    await updateStatus(user, true)
   }
 
-  async function reactivate(user: StaffUser) {
+  async function updateStatus(user: StaffUser, active: boolean) {
+    setStatusPendingId(user.id)
+    setError('')
     try {
-      await put(`/users/${user.id}`, { is_active: true })
+      if (active) await put(`/users/${user.id}`, { is_active: true })
+      else await remove(`/users/${user.id}`)
       await loadUsers()
+      setStaffToDeactivate(null)
     } catch {
-      setError('Unable to reactivate user. Try again.')
+      setError(`Unable to ${active ? 'reactivate' : 'deactivate'} staff member. Try again.`)
+    } finally {
+      setStatusPendingId(null)
     }
   }
 
@@ -130,12 +136,19 @@ export function UsersPage() {
         <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null); setShowPassword(false) }}>Cancel</button></div>
       </form></div>}
 
+      {staffToDeactivate && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && statusPendingId !== staffToDeactivate.id) setStaffToDeactivate(null) }}><section className="editor-panel modal-panel confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="deactivate-title" aria-describedby="deactivate-description">
+        <h2 id="deactivate-title">Deactivate staff member?</h2>
+        <p id="deactivate-description">{staffToDeactivate.full_name} will no longer be able to sign in. You can reactivate this account later using the Status switch.</p>
+        <div className="button-row"><button className="primary-button" type="button" disabled={statusPendingId === staffToDeactivate.id} onClick={() => void updateStatus(staffToDeactivate, false)}>Deactivate</button><button className="secondary-button" type="button" disabled={statusPendingId === staffToDeactivate.id} onClick={() => setStaffToDeactivate(null)}>Cancel</button></div>
+      </section></div>}
+
       <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Full name', value: (row) => row.full_name }, { label: 'Email', value: (row) => row.email ?? '' }, { label: 'Phone number', value: (row) => row.phone_number ?? '' }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
       <div className="table-frame"><table>
         <thead><tr><th>Username</th><th>Full name</th><th>Contact details</th><th>Costs</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{result?.data.map((user) => <tr key={user.id}>
-          <td>{user.username}</td><td>{user.full_name}</td><td><div className="staff-contact"><span>{user.email || 'No email'}</span><span>{user.phone_number || 'No phone number'}</span></div></td><td>{user.can_view_costs ? 'On' : 'Off'}</td><td>{user.is_active ? 'Active' : 'Inactive'}</td>
-          <td><div className="button-row compact"><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button>{user.is_active ? <button className="text-button" type="button" onClick={() => void deactivate(user)}>Deactivate</button> : <button className="text-button" type="button" onClick={() => void reactivate(user)}>Reactivate</button>}</div></td>
+          <td>{user.username}</td><td>{user.full_name}</td><td><div className="staff-contact"><span>{user.email || 'No email'}</span><span>{user.phone_number || 'No phone number'}</span></div></td><td>{user.can_view_costs ? 'On' : 'Off'}</td>
+          <td><button className="status-switch" type="button" role="switch" aria-checked={user.is_active} aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.full_name}`} disabled={statusPendingId === user.id} onClick={() => void toggleStatus(user)}><span className="status-switch-track"><span /></span><span>{user.is_active ? 'Active' : 'Inactive'}</span></button></td>
+          <td><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button></td>
         </tr>)}</tbody>
       </table></div>
       {result && <Pagination page={result.page} pageSize={result.page_size} total={result.total} onPageChange={setPage} />}

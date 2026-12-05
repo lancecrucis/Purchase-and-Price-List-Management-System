@@ -228,12 +228,12 @@ export function PriceListPage({ user }: { user: User }) {
         ) : null}
         <div className="table-frame">
           <table>
-            <thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Product code</th><th className="numeric-cell">Selling price</th>{user.can_view_costs && <th className="numeric-cell">Unit cost</th>}{admin && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Product code</th><th className="numeric-cell">Selling price</th>{user.can_view_costs && <th className="numeric-cell">Unit cost</th>}{admin && <th className="price-actions-heading">Actions</th>}</tr></thead>
             <tbody>{products?.data.map((product) => <tr key={product.id}>
               <td>{product.product_name}</td><td>{product.category_name}</td><td>{product.unit}</td><td>{product.unit_cost_code}</td>
               <td className="numeric-cell">{formatMoney(product.selling_price)}</td>
               {user.can_view_costs && <td className="numeric-cell">{formatMoney(product.numerical_value)}</td>}
-              {admin && <td><div className="button-row compact"><button className="text-button" type="button" onClick={() => startProductEdit(product)}>Edit</button><button className="text-button" type="button" onClick={() => void archiveProduct(product)}>Delete</button></div></td>}
+              {admin && <td className="price-actions-cell"><div className="button-row compact"><button className="text-button" type="button" onClick={() => startProductEdit(product)}>Edit</button><button className="text-button" type="button" onClick={() => void archiveProduct(product)}>Delete</button></div></td>}
             </tr>)}</tbody>
           </table>
         </div>
