@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Pagination } from '../components/Pagination'
-import { api, post, put, remove } from '../lib/api'
+import { ApiError, api, post, put, remove } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import type { PageResult, StaffUser } from '../lib/types'
 
@@ -65,9 +65,21 @@ export function UsersPage() {
       setEditing(null)
       setShowForm(false)
       setForm(emptyForm)
-      await loadUsers()
-    } catch {
-      setError('Unable to save user.')
+      try {
+        await loadUsers()
+      } catch {
+        setError('User saved, but the list could not refresh. Reload the page to see the change.')
+      }
+    } catch (saveError) {
+      if (saveError instanceof ApiError && saveError.code === 'CONFLICT') {
+        setError('That username is already in use. Choose another username.')
+      } else if (saveError instanceof ApiError && saveError.code === 'INVALID_INPUT') {
+        setError('Check the fields. Passwords must be at least 12 characters.')
+      } else if (saveError instanceof TypeError) {
+        setError('Could not connect to the server. Check your connection and try again.')
+      } else {
+        setError('Unable to save user. Please check the details and try again.')
+      }
     } finally {
       setPending(false)
     }
@@ -87,14 +99,15 @@ export function UsersPage() {
     <div className="page-stack">
       <div className="page-heading-row"><h1>Users</h1><button className="primary-button" type="button" onClick={() => startEdit()}>Add staff</button></div>
       <label className="search-field"><span className="visually-hidden">Search</span><input placeholder="Search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></label>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !showForm && <p className="form-error" role="alert">{error}</p>}
 
       {showForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setShowForm(false) }}><form className="editor-panel modal-panel" role="dialog" aria-modal="true" aria-labelledby="staff-form-title" onSubmit={(event) => void save(event)}>
         <h2 id="staff-form-title">{editing ? 'Edit staff' : 'Add staff'}</h2>
+        {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-grid">
-          <label>Username<input required value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
-          <label>Code name<input required value={form.code_name} onChange={(event) => setForm({ ...form, code_name: event.target.value })} /></label>
-          <label>Password<input type="password" autoComplete="new-password" required={!editing} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></label>
+          <label>Username<input required maxLength={80} autoComplete="username" autoCapitalize="none" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
+          <label>Code name<input required maxLength={80} value={form.code_name} onChange={(event) => setForm({ ...form, code_name: event.target.value })} /></label>
+          <label>{editing ? 'New password (optional)' : 'Password'}<input type="password" autoComplete="new-password" required={!editing} minLength={12} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><span className="form-hint">Use at least 12 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
           <label className="checkbox-label"><input type="checkbox" checked={form.can_view_costs} onChange={(event) => setForm({ ...form, can_view_costs: event.target.checked})} />Can view costs</label>
         </div>
         <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null) }}>Cancel</button></div>

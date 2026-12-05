@@ -61,6 +61,15 @@ export type StaffUser = User & {
 export type DashboardData = {
   total_products: number
   total_purchase_records: number
+  today_purchase_count: number
+  all_time_spend?: string
+  today_spend?: string
+  top_products: Array<{
+    product_id: string
+    product_name: string
+    product_code: string
+    quantity_purchased: number
+  }>
   recent_purchases: PurchaseSummary[]
   monthly_activity: Array<{
     month: string

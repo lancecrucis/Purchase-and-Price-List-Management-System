@@ -215,23 +215,27 @@ export function PurchaseEntryPage({ user }: { user: User }) {
               ? centsToDecimal(toCents(row.product.numerical_value ?? '0') * BigInt(Number(row.quantity)))
               : undefined
             return <tr key={row.id}>
-              <td><input
-                ref={(element) => { quantityRefs.current[row.id] = element }}
-                className="quantity-input numeric-cell"
-                aria-label="Quantity"
-                type="number"
-                min="1"
-                max="2147483647"
-                step="1"
-                value={row.quantity}
-                onChange={(event) => updateQuantity(row.id, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    addRow()
-                  }
-                }}
-              /></td>
+              <td><div className="quantity-control">
+                <button className="quantity-stepper" type="button" aria-label="Decrease quantity" disabled={Number(row.quantity) <= 1} onClick={() => updateQuantity(row.id, String(Math.max(1, Number(row.quantity || 1) - 1)))}>−</button>
+                <input
+                  ref={(element) => { quantityRefs.current[row.id] = element }}
+                  className="quantity-input numeric-cell"
+                  aria-label="Quantity"
+                  type="number"
+                  min="1"
+                  max="2147483647"
+                  step="1"
+                  value={row.quantity}
+                  onChange={(event) => updateQuantity(row.id, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      addRow()
+                    }
+                  }}
+                />
+                <button className="quantity-stepper" type="button" aria-label="Increase quantity" disabled={Number(row.quantity) >= 2147483647} onClick={() => updateQuantity(row.id, String(Math.min(2147483647, Number(row.quantity || 0) + 1)))}>+</button>
+              </div></td>
               <td>{row.product?.unit ?? ''}</td>
               <td>{row.product ? row.product.product_name : <SearchCell inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
               <td>{row.product?.unit_cost_code ?? ''}</td>

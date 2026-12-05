@@ -32,6 +32,7 @@ export function DashboardPage({ onNavigate, canViewCosts }: DashboardPageProps) 
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
+      {!error && !dashboard && <p className="dashboard-loading" role="status">Loading your purchasing summary…</p>}
       {dashboard && <AnalyticsBento data={dashboard} canViewCosts={canViewCosts} />}
     </div>
   )

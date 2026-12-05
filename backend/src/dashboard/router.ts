@@ -11,25 +11,46 @@ router.get('/dashboard', async (request, response) => {
   const purchaseCount = await pool.query(`SELECT count(*)::int AS total FROM purchases ${scope}`, values)
   const staffJoin = request.user!.role === 'staff' ? 'AND p.staff_id = $1' : ''
   const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
-  const monthlyCost = request.user!.can_view_costs ? ', COALESCE(SUM(p.total_amount), 0)::text AS total_amount' : ''
+  const spendTotals = request.user!.can_view_costs ? `,
+    (SELECT COALESCE(SUM(p.total_amount), 0)::text FROM purchases p WHERE true ${staffJoin}) AS all_time_spend,
+    (SELECT COALESCE(SUM(p.total_amount), 0)::text FROM purchases p WHERE p.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'Asia/Manila') ${staffJoin}) AS today_spend` : ''
+  const spendSummary = await pool.query(
+    `SELECT (SELECT count(*)::int FROM purchases p WHERE p.created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Manila') AT TIME ZONE 'Asia/Manila') ${staffJoin}) AS today_purchase_count${spendTotals}`,
+    values,
+  )
+  const monthlySpend = request.user!.can_view_costs ? ', COALESCE(SUM(p.total_amount), 0)::text AS total_amount' : ''
   const monthly = await pool.query(
     `SELECT to_char(months.month_start, 'YYYY-MM') AS month,
             COALESCE(activity.purchase_count, 0)::int AS purchase_count
             ${request.user!.can_view_costs ? ', COALESCE(activity.total_amount, \'0\') AS total_amount' : ''}
      FROM generate_series(
-       date_trunc('month', CURRENT_DATE) - interval '5 months',
-       date_trunc('month', CURRENT_DATE), interval '1 month'
+       date_trunc('month', now() AT TIME ZONE 'Asia/Manila') - interval '11 months',
+       date_trunc('month', now() AT TIME ZONE 'Asia/Manila'), interval '1 month'
      ) AS months(month_start)
      LEFT JOIN (
-       SELECT date_trunc('month', p.created_at) AS month_start,
-              count(*)::int AS purchase_count${monthlyCost}
+       SELECT date_trunc('month', p.created_at AT TIME ZONE 'Asia/Manila') AS month_start,
+              count(*)::int AS purchase_count${monthlySpend}
        FROM purchases p
-       WHERE p.created_at >= date_trunc('month', CURRENT_DATE) - interval '5 months'
-         AND p.created_at < date_trunc('month', CURRENT_DATE) + interval '1 month'
+       WHERE p.created_at >= ((date_trunc('month', now() AT TIME ZONE 'Asia/Manila') - interval '11 months') AT TIME ZONE 'Asia/Manila')
+         AND p.created_at < ((date_trunc('month', now() AT TIME ZONE 'Asia/Manila') + interval '1 month') AT TIME ZONE 'Asia/Manila')
          ${staffJoin}
-       GROUP BY date_trunc('month', p.created_at)
+       GROUP BY date_trunc('month', p.created_at AT TIME ZONE 'Asia/Manila')
      ) AS activity ON activity.month_start = months.month_start
      ORDER BY months.month_start`,
+    values,
+  )
+  const topProducts = await pool.query(
+    `SELECT pi.product_id::text AS product_id,
+            (array_agg(pi.product_name_snapshot ORDER BY p.created_at DESC))[1] AS product_name,
+            (array_agg(pi.unit_cost_code_snapshot ORDER BY p.created_at DESC))[1] AS product_code,
+            SUM(pi.quantity)::int AS quantity_purchased
+     FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id
+     WHERE p.created_at >= ((date_trunc('month', now() AT TIME ZONE 'Asia/Manila') - interval '11 months') AT TIME ZONE 'Asia/Manila')
+       AND p.created_at < ((date_trunc('month', now() AT TIME ZONE 'Asia/Manila') + interval '1 month') AT TIME ZONE 'Asia/Manila')
+       ${staffJoin}
+     GROUP BY pi.product_id
+     ORDER BY quantity_purchased DESC, lower((array_agg(pi.product_name_snapshot ORDER BY p.created_at DESC))[1])
+     LIMIT 10`,
     values,
   )
   const recent = await pool.query(
@@ -45,7 +66,13 @@ router.get('/dashboard', async (request, response) => {
   response.json({
     total_products: productCount.rows[0].total,
     total_purchase_records: purchaseCount.rows[0].total,
+    today_purchase_count: spendSummary.rows[0].today_purchase_count,
+    ...(request.user!.can_view_costs ? {
+      all_time_spend: spendSummary.rows[0].all_time_spend,
+      today_spend: spendSummary.rows[0].today_spend,
+    } : {}),
     monthly_activity: monthly.rows,
+    top_products: topProducts.rows,
     recent_purchases: recent.rows.map((row) => purchaseSummaryResponse(row, request.user!.can_view_costs)),
   })
 })
