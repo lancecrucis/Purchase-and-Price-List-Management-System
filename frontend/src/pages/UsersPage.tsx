@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Pagination } from '../components/Pagination'
-import { SortHeader } from '../components/SortHeader'
 import { api, post, put, remove } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import type { PageResult, StaffUser } from '../lib/types'
@@ -19,8 +18,6 @@ export function UsersPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [sortBy, setSortBy] = useState('code_name')
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
   const [editing, setEditing] = useState<StaffUser | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<UserForm>(emptyForm)
@@ -33,15 +30,9 @@ export function UsersPage() {
   }, [search])
 
   const loadUsers = useCallback(async () => {
-    const params = new URLSearchParams({ page: String(page), page_size: '25', search: debouncedSearch, sort_by: sortBy, sort_direction: sortDirection })
+    const params = new URLSearchParams({ page: String(page), page_size: '25', search: debouncedSearch })
     setResult(await api<PageResult<StaffUser>>(`/users?${params}`))
-  }, [page, debouncedSearch, sortBy, sortDirection])
-
-  function changeSort(field: string) {
-    setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : 'asc')
-    setSortBy(field)
-    setPage(1)
-  }
+  }, [page, debouncedSearch])
 
   useEffect(() => {
     const timer = window.setTimeout(() => loadUsers().catch(() => setError('Unable to load users.')), 0)
@@ -109,9 +100,9 @@ export function UsersPage() {
         <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null) }}>Cancel</button></div>
       </form></div>}
 
-      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}&sort_by=${sortBy}&sort_direction=${sortDirection}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Code name', value: (row) => row.code_name }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
+      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Code name', value: (row) => row.code_name }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
       <div className="table-frame"><table>
-        <thead><tr><SortHeader label="Username" field="username" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Code name" field="code_name" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Costs" field="costs" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Status" field="status" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><th>Actions</th></tr></thead>
+        <thead><tr><th>Username</th><th>Code name</th><th>Costs</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{result?.data.map((user) => <tr key={user.id}>
           <td>{user.username}</td><td>{user.code_name}</td><td>{user.can_view_costs ? 'On' : 'Off'}</td><td>{user.is_active ? 'Active' : 'Inactive'}</td>
           <td><div className="button-row compact"><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button>{user.is_active && <button className="text-button" type="button" onClick={() => void deactivate(user)}>Deactivate</button>}</div></td>

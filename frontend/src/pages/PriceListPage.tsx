@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Pagination } from '../components/Pagination'
-import { SortHeader } from '../components/SortHeader'
+import { SortSelect } from '../components/SortSelect'
 import { api, post, put, remove } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import { formatMoney } from '../lib/format'
@@ -49,8 +49,9 @@ export function PriceListPage({ user }: { user: User }) {
   }, [page, debouncedSearch, sortBy, sortDirection])
 
   function changeSort(field: string) {
-    setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : 'asc')
-    setSortBy(field)
+    const [nextField, nextDirection] = field.split(':')
+    setSortBy(nextField)
+    setSortDirection(nextDirection as 'asc' | 'desc')
     setPage(1)
   }
 
@@ -206,7 +207,7 @@ export function PriceListPage({ user }: { user: User }) {
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {tab === 'Products' && <>
-        <div className="table-tools"><span>{products?.total ?? 0} products</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<Product>(`/products?search=${encodeURIComponent(debouncedSearch)}&sort_by=${sortBy}&sort_direction=${sortDirection}`, 'products.csv', [
+        <div className="table-tools"><span>{products?.total ?? 0} products</span><SortSelect value={`${sortBy}:${sortDirection}`} options={[{value:'product:asc',label:'Product name A–Z'},{value:'product:desc',label:'Product name Z–A'},{value:'selling_price:asc',label:'Price: low to high'},{value:'selling_price:desc',label:'Price: high to low'}]} onChange={changeSort}/><button className="secondary-button" type="button" onClick={() => void downloadAllPages<Product>(`/products?search=${encodeURIComponent(debouncedSearch)}&sort_by=${sortBy}&sort_direction=${sortDirection}`, 'products.csv', [
           { label: 'Product', value: (row) => row.product_name }, { label: 'Category', value: (row) => row.category_name }, { label: 'Unit', value: (row) => row.unit }, { label: 'Product code', value: (row) => row.unit_cost_code }, { label: 'Selling price', value: (row) => row.selling_price }, ...(user.can_view_costs ? [{ label: 'Unit cost', value: (row: Product) => row.numerical_value }] : []),
         ])}>Export CSV</button></div>
         {showProductForm && admin ? (
@@ -227,7 +228,7 @@ export function PriceListPage({ user }: { user: User }) {
         ) : null}
         <div className="table-frame">
           <table>
-            <thead><tr><SortHeader label="Product" field="product" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Category" field="category" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Unit" field="unit" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Product code" field="code" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Selling price" field="selling_price" sortBy={sortBy} direction={sortDirection} onSort={changeSort} align="right"/>{user.can_view_costs && <SortHeader label="Unit cost" field="unit_cost" sortBy={sortBy} direction={sortDirection} onSort={changeSort} align="right"/>}{admin && <th>Actions</th>}</tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Product code</th><th className="numeric-cell">Selling price</th>{user.can_view_costs && <th className="numeric-cell">Unit cost</th>}{admin && <th>Actions</th>}</tr></thead>
             <tbody>{products?.data.map((product) => <tr key={product.id}>
               <td>{product.product_name}</td><td>{product.category_name}</td><td>{product.unit}</td><td>{product.unit_cost_code}</td>
               <td className="numeric-cell">{formatMoney(product.selling_price)}</td>
@@ -242,13 +243,13 @@ export function PriceListPage({ user }: { user: User }) {
 
       {tab === 'Categories' && admin && <>
         {entityForm && 'name' in entityForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setEntityForm(null) }}><form className="editor-panel narrow-editor modal-panel" role="dialog" aria-modal="true" aria-labelledby="category-form-title" onSubmit={(event) => void saveCategory(event)}><h2 id="category-form-title">{entityForm.id ? 'Edit category' : 'Add category'}</h2>{error && <p className="form-error" role="alert">{error}</p>}<label>Category<input autoFocus required value={entityForm.name ?? ''} onChange={(event) => setEntityForm({ ...entityForm, name: event.target.value })} /></label><div className="button-row"><button className="primary-button" type="submit" disabled={busy}>Save</button><button className="secondary-button" type="button" onClick={() => setEntityForm(null)}>Cancel</button></div></form></div>}
-        <div className="table-frame"><table><thead><tr><SortHeader label="Category" field="category" sortBy={sortBy} direction={sortDirection} onSort={(field) => { setSortBy(field); setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : 'asc') }}/><th>Actions</th></tr></thead><tbody>{sortedCategories.slice((page - 1) * pageSize, page * pageSize).map((category) => <tr key={category.id}><td>{category.name}</td><td><div className="button-row compact"><button className="text-button" type="button" onClick={() => setEntityForm({ id: category.id, name: category.name })}>Edit</button><button className="text-button" type="button" onClick={() => void deleteEntity('categories', category.id)}>Delete</button></div></td></tr>)}</tbody></table></div>
+        <div className="table-tools"><span>{filteredCategories.length} categories</span><SortSelect value={`category:${sortDirection}`} options={[{value:'category:asc',label:'Category A–Z'},{value:'category:desc',label:'Category Z–A'}]} onChange={changeSort}/></div><div className="table-frame"><table><thead><tr><th>Category</th><th>Actions</th></tr></thead><tbody>{sortedCategories.slice((page - 1) * pageSize, page * pageSize).map((category) => <tr key={category.id}><td>{category.name}</td><td><div className="button-row compact"><button className="text-button" type="button" onClick={() => setEntityForm({ id: category.id, name: category.name })}>Edit</button><button className="text-button" type="button" onClick={() => void deleteEntity('categories', category.id)}>Delete</button></div></td></tr>)}</tbody></table></div>
         {categoryPageCount > 1 && <Pagination page={page} pageSize={pageSize} total={filteredCategories.length} onPageChange={setPage} />}
       </>}
 
       {tab === 'Product Costs' && admin && <>
         {entityForm && 'code' in entityForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setEntityForm(null) }}><form className="editor-panel narrow-editor modal-panel" role="dialog" aria-modal="true" aria-labelledby="cost-form-title" onSubmit={(event) => void saveCode(event)}><h2 id="cost-form-title">{entityForm.id ? 'Edit product cost' : 'Add product cost'}</h2>{error && <p className="form-error" role="alert">{error}</p>}<label>Product code<input autoFocus required value={entityForm.code ?? ''} onChange={(event) => setEntityForm({ ...entityForm, code: event.target.value })} /></label><label>Unit cost<input required inputMode="decimal" pattern="\d+(\.\d{1,2})?" value={entityForm.numerical_value ?? ''} onChange={(event) => setEntityForm({ ...entityForm, numerical_value: event.target.value })} /></label><div className="button-row"><button className="primary-button" type="submit" disabled={busy}>Save</button><button className="secondary-button" type="button" onClick={() => setEntityForm(null)}>Cancel</button></div></form></div>}
-        <div className="table-frame"><table><thead><tr><SortHeader label="Product code" field="code" sortBy={sortBy} direction={sortDirection} onSort={(field) => { setSortBy(field); setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : 'asc') }}/><SortHeader label="Unit cost" field="unit_cost" sortBy={sortBy} direction={sortDirection} onSort={(field) => { setSortBy(field); setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : 'asc') }} align="right"/><th>Actions</th></tr></thead><tbody>{sortedCodes.slice((page - 1) * pageSize, page * pageSize).map((code) => <tr key={code.id}><td>{code.code}</td><td className="numeric-cell">{formatMoney(code.numerical_value)}</td><td><div className="button-row compact"><button className="text-button" type="button" onClick={() => setEntityForm({ id: code.id, code: code.code, numerical_value: code.numerical_value })}>Edit</button><button className="text-button" type="button" onClick={() => void deleteEntity('cost-codes', code.id)}>Delete</button></div></td></tr>)}</tbody></table></div>
+        <div className="table-tools"><span>{filteredCodes.length} product costs</span><SortSelect value={`${sortBy}:${sortDirection}`} options={[{value:'code:asc',label:'Product code A–Z'},{value:'code:desc',label:'Product code Z–A'},{value:'unit_cost:asc',label:'Unit cost: low to high'},{value:'unit_cost:desc',label:'Unit cost: high to low'}]} onChange={changeSort}/></div><div className="table-frame"><table><thead><tr><th>Product code</th><th className="numeric-cell">Unit cost</th><th>Actions</th></tr></thead><tbody>{sortedCodes.slice((page - 1) * pageSize, page * pageSize).map((code) => <tr key={code.id}><td>{code.code}</td><td className="numeric-cell">{formatMoney(code.numerical_value)}</td><td><div className="button-row compact"><button className="text-button" type="button" onClick={() => setEntityForm({ id: code.id, code: code.code, numerical_value: code.numerical_value })}>Edit</button><button className="text-button" type="button" onClick={() => void deleteEntity('cost-codes', code.id)}>Delete</button></div></td></tr>)}</tbody></table></div>
         {codePageCount > 1 && <Pagination page={page} pageSize={pageSize} total={filteredCodes.length} onPageChange={setPage} />}
       </>}
     </div>

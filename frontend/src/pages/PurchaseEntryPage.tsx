@@ -23,29 +23,63 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
   const [results, setResults] = useState<Product[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
   const [searched, setSearched] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const listRef = useRef<HTMLDivElement>(null)
+  const loadingMore = useRef(false)
 
   useEffect(() => {
-    const value = query.trim()
-    if (!value) {
-      const timer = window.setTimeout(() => { setResults([]); setSearched(false) }, 0)
-      return () => window.clearTimeout(timer)
-    }
-
+    if (!open) return
+    const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      api<{ data: Product[] }>(`/products/search?q=${encodeURIComponent(value)}`)
-        .then(({ data }) => { setResults(data); setActiveIndex(0); setSearched(true) })
-        .catch(() => { setResults([]); setSearched(true) })
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [query])
+      setLoading(true)
+      setSearched(Boolean(query.trim()))
+      api<{ data: Product[]; total: number; page: number }>(`/products?page=1&page_size=50&search=${encodeURIComponent(query.trim())}`, { signal: controller.signal })
+        .then((result) => { setResults(result.data); setTotal(result.total); setPage(1); setActiveIndex(0) })
+        .catch(() => { if (!controller.signal.aborted) { setResults([]); setTotal(0) } })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    }, query.trim() ? 180 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [query, open])
+
+  async function loadNextPage() {
+    if (loadingMore.current || loading || results.length >= total) return
+    loadingMore.current = true
+    const nextPage = page + 1
+    try {
+      const result = await api<{ data: Product[]; total: number; page: number }>(`/products?page=${nextPage}&page_size=50&search=${encodeURIComponent(query.trim())}`)
+      setResults((current) => [...current, ...result.data])
+      setPage(nextPage)
+      setTotal(result.total)
+    } finally {
+      loadingMore.current = false
+    }
+  }
+
+  function scrollList() {
+    const list = listRef.current
+    if (list && list.scrollTop + list.clientHeight >= list.scrollHeight - 48) void loadNextPage()
+  }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'ArrowDown' && results.length) {
+    if (event.key === 'Escape') {
+      setOpen(false)
+    } else if (event.key === 'ArrowDown' && results.length) {
       event.preventDefault()
-      setActiveIndex((index) => Math.min(index + 1, results.length - 1))
+      setActiveIndex((index) => {
+        const next = Math.min(index + 1, results.length - 1)
+        requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' }))
+        return next
+      })
     } else if (event.key === 'ArrowUp' && results.length) {
       event.preventDefault()
-      setActiveIndex((index) => Math.max(index - 1, 0))
+      setActiveIndex((index) => {
+        const next = Math.max(index - 1, 0)
+        requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[next]?.scrollIntoView({ block: 'nearest' }))
+        return next
+      })
     } else if (event.key === 'Enter' && results.length) {
       event.preventDefault()
       onSelect(results[activeIndex] ?? results[0])
@@ -59,13 +93,17 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
         type="search"
         aria-label="Search products"
         aria-autocomplete="list"
-        aria-expanded={results.length > 0}
+        aria-expanded={open}
         value={query}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={keyDown}
-        placeholder="Search products"
+        placeholder="Choose or search a product"
       />
-      {results.length > 0 && <div className="search-results" role="listbox">
+      {open && <div className="product-picker" onMouseDown={(event) => event.preventDefault()}>
+        <div className="product-picker-heading">{query.trim() ? `${total} matching products` : 'Browse all products'}<span>{results.length} shown</span></div>
+        <div className="search-results" role="listbox" ref={listRef} onScroll={scrollList} aria-label="Products">
         {results.map((product, index) => <button
           type="button"
           role="option"
@@ -73,13 +111,18 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
           className={activeIndex === index ? 'search-result search-result-active' : 'search-result'}
           key={product.id}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onSelect(product)}
+          onClick={() => { setOpen(false); onSelect(product) }}
         >
           <span>{product.product_name}</span>
           <span className="search-result-meta">{product.category_name} · {product.unit_cost_code}</span>
         </button>)}
+        {loading && <p className="picker-status">Loading products…</p>}
+        {!loading && searched && results.length === 0 && <p className="picker-status">No products found. Try a product name or code.</p>}
+        {!loading && !searched && results.length === 0 && <p className="picker-status">No products yet. Add products from the Price List.</p>}
+        {!loading && results.length > 0 && results.length < total && <p className="picker-status">Scroll to load more products</p>}
+        </div>
+        <div className="product-picker-footer">Use ↑ ↓ to move, Enter to choose, Esc to close</div>
       </div>}
-      {searched && results.length === 0 && <p className="search-empty">No products found. Try a product name or code.</p>}
     </div>
   )
 }

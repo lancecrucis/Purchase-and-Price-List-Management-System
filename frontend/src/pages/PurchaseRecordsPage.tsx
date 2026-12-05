@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Pagination } from '../components/Pagination'
-import { SortHeader } from '../components/SortHeader'
+import { SortSelect } from '../components/SortSelect'
 import { api } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import { formatManilaDate, formatMoney } from '../lib/format'
@@ -37,8 +37,9 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
   }, [page, dateFrom, dateTo, staffId, user.role, sortBy, sortDirection])
 
   function changeSort(field: string) {
-    setSortDirection(sortBy === field ? sortDirection === 'asc' ? 'desc' : 'asc' : field === 'date' ? 'desc' : 'asc')
-    setSortBy(field)
+    const [nextField, nextDirection] = field.split(':')
+    setSortDirection(nextDirection as 'asc' | 'desc')
+    setSortBy(nextField)
     setPage(1)
   }
 
@@ -76,11 +77,11 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
         <label>To<input type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1) }} /></label>
         {user.role === 'admin' && <label>Staff<select value={staffId} onChange={(event) => { setStaffId(event.target.value); setPage(1) }}><option value="">All staff</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.code_name}</option>)}</select></label>}
       </div>
-      <div className="table-tools"><span>{records?.total ?? 0} purchase records</span><button className="secondary-button" type="button" onClick={() => void exportRecords()}>Export CSV</button></div>
+      <div className="table-tools"><span>{records?.total ?? 0} purchase records</span><SortSelect value={`${sortBy}:${sortDirection}`} options={[{value:'date:desc',label:'Newest first'},{value:'date:asc',label:'Oldest first'},{value:'staff:asc',label:'Staff name A–Z'},...(user.can_view_costs ? [{value:'total:desc',label:'Total: high to low'},{value:'total:asc',label:'Total: low to high'}] : [])]} onChange={changeSort}/><button className="secondary-button" type="button" onClick={() => void exportRecords()}>Export CSV</button></div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="table-frame">
         <table>
-          <thead><tr><SortHeader label="Reference number" field="reference" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Date and time" field="date" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Staff" field="staff" sortBy={sortBy} direction={sortDirection} onSort={changeSort}/><SortHeader label="Items" field="items" sortBy={sortBy} direction={sortDirection} onSort={changeSort} align="right"/>{user.can_view_costs && <SortHeader label="Total" field="total" sortBy={sortBy} direction={sortDirection} onSort={changeSort} align="right"/>}</tr></thead>
+          <thead><tr><th>Reference number</th><th>Date and time</th><th>Staff</th><th className="numeric-cell">Items</th>{user.can_view_costs && <th className="numeric-cell">Total</th>}</tr></thead>
           <tbody>{records?.data.map((record) => <Fragment key={record.id}>
             <tr key={record.id}>
               <td><button className="text-button record-reference" type="button" aria-expanded={expandedId === record.id} onClick={() => void toggleDetails(record.id)}>{record.reference_number}</button></td>
