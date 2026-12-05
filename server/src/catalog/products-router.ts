@@ -1,0 +1,108 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { ApiError, parseInput } from '../api/errors.js'
+import { idSchema, moneySchema, paginationSchema, withPage } from '../api/schemas.js'
+import { requireAdmin } from '../auth/middleware.js'
+import { productCostColumn } from './visibility.js'
+import { pool } from '../db/pool.js'
+
+const router = Router()
+const productSchema = z.object({
+  product_name: z.string().trim().min(1).max(180),
+  category_id: idSchema,
+  unit: z.string().trim().min(1).max(40),
+  unit_cost_code_id: idSchema,
+  selling_price: moneySchema,
+})
+const searchSchema = z.object({ q: z.string().trim().min(1).max(120) })
+
+router.get('/products/search', async (request, response) => {
+  const { q } = parseInput(searchSchema, request.query)
+  const result = await pool.query(
+    `SELECT p.id, p.product_name, p.category_id, c.name AS category_name, p.unit,
+            p.unit_cost_code_id, cc.code AS unit_cost_code, p.selling_price::text AS selling_price,
+            p.is_active${productCostColumn(request.user!.can_view_costs)}
+     FROM products p
+     JOIN categories c ON c.id = p.category_id
+     JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
+     WHERE p.is_active = true AND p.product_name ILIKE $1
+     ORDER BY (p.product_name ILIKE $2) DESC, similarity(p.product_name, $3) DESC, lower(p.product_name)
+     LIMIT 20`,
+    [`%${q}%`, `${q}%`, q],
+  )
+  response.json({ data: result.rows })
+})
+
+router.get('/products', async (request, response) => {
+  const query = parseInput(paginationSchema.extend({
+    category_id: idSchema.optional(),
+  }), request.query)
+  const offset = (query.page - 1) * query.page_size
+  const values: unknown[] = []
+  const conditions = ['p.is_active = true']
+
+  if (query.search) {
+    values.push(`%${query.search}%`)
+    conditions.push(`p.product_name ILIKE $${values.length}`)
+  }
+  if (query.category_id) {
+    values.push(query.category_id)
+    conditions.push(`p.category_id = $${values.length}`)
+  }
+
+  const where = conditions.join(' AND ')
+  const count = await pool.query(`SELECT count(*)::int AS total FROM products p WHERE ${where}`, values)
+  values.push(query.page_size, offset)
+  const result = await pool.query(
+    `SELECT p.id, p.product_name, p.category_id, c.name AS category_name, p.unit,
+            p.unit_cost_code_id, cc.code AS unit_cost_code, p.selling_price::text AS selling_price,
+            p.created_at, p.updated_at${productCostColumn(request.user!.can_view_costs)}
+     FROM products p
+     JOIN categories c ON c.id = p.category_id
+     JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
+     WHERE ${where}
+     ORDER BY lower(p.product_name), p.id
+     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+    values,
+  )
+  response.json(withPage(result.rows, query.page, query.page_size, count.rows[0].total))
+})
+
+router.post('/products', requireAdmin, async (request, response) => {
+  const input = parseInput(productSchema, request.body)
+  const result = await pool.query(
+    `INSERT INTO products (product_name, category_id, unit, unit_cost_code_id, selling_price)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, product_name, category_id, unit, unit_cost_code_id, selling_price::text AS selling_price,
+               is_active, created_at, updated_at`,
+    [input.product_name, input.category_id, input.unit, input.unit_cost_code_id, input.selling_price],
+  )
+  response.status(201).json({ data: result.rows[0] })
+})
+
+router.put('/products/:id', requireAdmin, async (request, response) => {
+  const id = parseInput(idSchema, request.params.id)
+  const input = parseInput(productSchema, request.body)
+  const result = await pool.query(
+    `UPDATE products SET product_name = $1, category_id = $2, unit = $3, unit_cost_code_id = $4,
+       selling_price = $5, updated_at = now()
+     WHERE id = $6 AND is_active = true
+     RETURNING id, product_name, category_id, unit, unit_cost_code_id, selling_price::text AS selling_price,
+               is_active, created_at, updated_at`,
+    [input.product_name, input.category_id, input.unit, input.unit_cost_code_id, input.selling_price, id],
+  )
+  if (!result.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')
+  response.json({ data: result.rows[0] })
+})
+
+router.delete('/products/:id', requireAdmin, async (request, response) => {
+  const id = parseInput(idSchema, request.params.id)
+  const result = await pool.query(
+    'UPDATE products SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id',
+    [id],
+  )
+  if (!result.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')
+  response.status(204).end()
+})
+
+export default router

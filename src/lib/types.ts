@@ -1,0 +1,65 @@
+export type Role = 'admin' | 'staff'
+
+export type User = {
+  id: string
+  username: string
+  code_name: string
+  role: Role
+  can_view_costs: boolean
+}
+
+export type PageResult<T> = {
+  data: T[]
+  page: number
+  page_size: number
+  total: number
+}
+
+export type Category = { id: string; name: string; created_at?: string }
+export type CostCode = { id: string; code: string; numerical_value: string }
+
+export type Product = {
+  id: string
+  product_name: string
+  category_id: string
+  category_name: string
+  unit: string
+  unit_cost_code_id: string
+  unit_cost_code: string
+  selling_price: string
+  numerical_value?: string
+}
+
+export type PurchaseSummary = {
+  id: string
+  reference_number: string
+  created_at: string
+  staff_code_name?: string
+  item_count: number
+  total_amount?: string
+}
+
+export type PurchaseItem = {
+  id: string
+  product_id: string
+  product_name_snapshot: string
+  unit_snapshot: string
+  unit_cost_code_snapshot: string
+  numerical_unit_cost_snapshot?: string
+  selling_price_snapshot: string
+  quantity: number
+  total_amount?: string
+}
+
+export type PurchaseDetail = PurchaseSummary & { items: PurchaseItem[] }
+
+export type StaffUser = User & {
+  is_active: boolean
+  created_at: string
+}
+
+export type DashboardData = {
+  total_products: number
+  total_purchase_records: number
+  recent_purchases: PurchaseSummary[]
+}

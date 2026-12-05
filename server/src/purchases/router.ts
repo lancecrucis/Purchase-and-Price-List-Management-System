@@ -1,0 +1,195 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { ApiError, parseInput } from '../api/errors.js'
+import { idSchema, paginationSchema, withPage } from '../api/schemas.js'
+import { pool } from '../db/pool.js'
+import {
+  centsToMoney,
+  moneyToCents,
+  purchaseItemResponse,
+  purchaseSummaryResponse,
+  snapshotPurchaseItem,
+} from './logic.js'
+
+const router = Router()
+const purchaseInputSchema = z.object({
+  items: z.array(z.object({
+    product_id: idSchema,
+    quantity: z.number().int().positive().max(2147483647),
+  })).min(1).max(100).refine(
+    (items) => new Set(items.map((item) => item.product_id)).size === items.length,
+    'Duplicate products are not allowed.',
+  ),
+})
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value
+})
+const recordsQuerySchema = paginationSchema.extend({
+  date_from: dateSchema.optional(),
+  date_to: dateSchema.optional(),
+  staff_id: idSchema.optional(),
+})
+
+router.post('/purchases', async (request, response) => {
+  const input = parseInput(purchaseInputSchema, request.body)
+  const client = await pool.connect()
+
+  try {
+    await client.query('BEGIN')
+    const productIds = input.items.map((item) => item.product_id)
+    const productsResult = await client.query(
+      `SELECT p.id, p.product_name, p.unit, cc.code, cc.numerical_value::text AS numerical_value,
+              p.selling_price::text AS selling_price
+       FROM products p
+       JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
+       WHERE p.id = ANY($1::bigint[]) AND p.is_active = true
+       FOR UPDATE OF p, cc`,
+      [productIds],
+    )
+    if (productsResult.rowCount !== productIds.length) {
+      throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'One or more products are unavailable.')
+    }
+
+    const productMap = new Map(productsResult.rows.map((product) => [String(product.id), {
+      ...product,
+      id: String(product.id),
+    }]))
+    const snapshots = input.items.map((item) => {
+      const product = productMap.get(item.product_id)
+      if (!product) throw new ApiError(409, 'PRODUCT_UNAVAILABLE', 'One or more products are unavailable.')
+      return snapshotPurchaseItem(product, item.quantity)
+    })
+
+    const totalCents = snapshots.reduce((total, item) => total + moneyToCents(item.total_amount), 0n)
+    const referenceParts = await client.query(
+      `SELECT to_char(timezone('Asia/Manila', now()), 'YYYYMMDD') AS purchase_date,
+              nextval('purchase_reference_seq')::text AS sequence_number`,
+    )
+    const reference = `PO-${referenceParts.rows[0].purchase_date}-${referenceParts.rows[0].sequence_number.padStart(4, '0')}`
+    const totalAmount = centsToMoney(totalCents)
+    const purchase = await client.query(
+      `INSERT INTO purchases (reference_number, staff_id, total_amount)
+       VALUES ($1, $2, $3) RETURNING id, reference_number, created_at`,
+      [reference, request.user!.id, totalAmount],
+    )
+
+    for (const item of snapshots) {
+      await client.query(
+        `INSERT INTO purchase_items (
+           purchase_id, product_id, product_name_snapshot, unit_snapshot,
+           unit_cost_code_snapshot, numerical_unit_cost_snapshot, selling_price_snapshot,
+           quantity, total_amount
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          purchase.rows[0].id,
+          item.product_id,
+          item.product_name_snapshot,
+          item.unit_snapshot,
+          item.unit_cost_code_snapshot,
+          item.numerical_unit_cost_snapshot,
+          item.selling_price_snapshot,
+          item.quantity,
+          item.total_amount,
+        ],
+      )
+    }
+
+    await client.query('COMMIT')
+    const saved = {
+      id: String(purchase.rows[0].id),
+      reference_number: purchase.rows[0].reference_number,
+      created_at: purchase.rows[0].created_at,
+      total_amount: totalAmount,
+    }
+    response.status(201).json({ data: purchaseSummaryResponse(saved, request.user!.can_view_costs) })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+})
+
+router.get('/purchases', async (request, response) => {
+  const query = parseInput(recordsQuerySchema, request.query)
+  if (query.date_from && query.date_to && query.date_from > query.date_to) {
+    throw new ApiError(400, 'INVALID_INPUT', 'Invalid request.')
+  }
+
+  const values: unknown[] = []
+  const conditions: string[] = []
+  if (request.user!.role === 'staff') {
+    values.push(request.user!.id)
+    conditions.push(`p.staff_id = $${values.length}`)
+  } else if (query.staff_id) {
+    values.push(query.staff_id)
+    conditions.push(`p.staff_id = $${values.length}`)
+  }
+  if (query.date_from) {
+    values.push(query.date_from)
+    conditions.push(`p.created_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Asia/Manila')`)
+  }
+  if (query.date_to) {
+    values.push(query.date_to)
+    conditions.push(`p.created_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Manila')`)
+  }
+
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const count = await pool.query(`SELECT count(*)::int AS total FROM purchases p ${where}`, values)
+  const offset = (query.page - 1) * query.page_size
+  const pageValues = [...values, query.page_size, offset]
+  const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
+  const rows = await pool.query(
+    `SELECT p.id, p.reference_number, p.created_at, u.code_name AS staff_code_name,
+            (SELECT count(*)::int FROM purchase_items pi WHERE pi.purchase_id = p.id) AS item_count
+            ${costColumn}
+     FROM purchases p JOIN users u ON u.id = p.staff_id
+     ${where}
+     ORDER BY p.created_at DESC, p.id DESC
+     LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}`,
+    pageValues,
+  )
+  response.json(withPage(
+    rows.rows.map((row) => purchaseSummaryResponse(row, request.user!.can_view_costs)),
+    query.page,
+    query.page_size,
+    count.rows[0].total,
+  ))
+})
+
+router.get('/purchases/:id', async (request, response) => {
+  const id = parseInput(idSchema, request.params.id)
+  const values: unknown[] = [id]
+  const staffFilter = request.user!.role === 'staff' ? ' AND p.staff_id = $2' : ''
+  if (request.user!.role === 'staff') values.push(request.user!.id)
+  const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
+  const purchase = await pool.query(
+    `SELECT p.id, p.reference_number, p.created_at, u.code_name AS staff_code_name
+            ${costColumn}
+     FROM purchases p JOIN users u ON u.id = p.staff_id
+     WHERE p.id = $1${staffFilter}`,
+    values,
+  )
+  if (!purchase.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')
+
+  const itemCostColumns = request.user!.can_view_costs
+    ? ', pi.numerical_unit_cost_snapshot::text AS numerical_unit_cost_snapshot, pi.total_amount::text AS total_amount'
+    : ''
+  const items = await pool.query(
+    `SELECT pi.id, pi.product_id, pi.product_name_snapshot, pi.unit_snapshot,
+            pi.unit_cost_code_snapshot, pi.selling_price_snapshot::text AS selling_price_snapshot,
+            pi.quantity${itemCostColumns}
+     FROM purchase_items pi WHERE pi.purchase_id = $1 ORDER BY pi.id`,
+    [id],
+  )
+
+  response.json({
+    data: {
+      ...purchaseSummaryResponse(purchase.rows[0], request.user!.can_view_costs),
+      items: items.rows.map((item) => purchaseItemResponse(item, request.user!.can_view_costs)),
+    },
+  })
+})
+
+export default router

@@ -1,0 +1,54 @@
+import 'dotenv/config'
+import connectPgSimple from 'connect-pg-simple'
+import cors from 'cors'
+import express from 'express'
+import session from 'express-session'
+import helmet from 'helmet'
+import { z } from 'zod'
+import { errorHandler, notFound } from './api/errors.js'
+import { requireAuth } from './auth/middleware.js'
+import authRouter from './auth/router.js'
+import categoriesRouter from './catalog/categories-router.js'
+import costCodesRouter from './catalog/cost-codes-router.js'
+import productsRouter from './catalog/products-router.js'
+import { pool } from './db/pool.js'
+import dashboardRouter from './dashboard/router.js'
+import purchasesRouter from './purchases/router.js'
+import usersRouter from './users/router.js'
+
+const sessionSecret = z.string().min(32).parse(process.env.SESSION_SECRET)
+const allowedOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:5173'
+const PgStore = connectPgSimple(session)
+
+export const app = express()
+
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
+
+app.use(helmet())
+app.use(cors({ origin: allowedOrigin, credentials: true }))
+app.use(express.json({ limit: '100kb' }))
+app.use(session({
+  name: 'purchase.sid',
+  store: new PgStore({ pool, createTableIfMissing: true }),
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 8 * 60 * 60 * 1000,
+  },
+}))
+
+app.use('/api/auth', authRouter)
+app.use('/api', requireAuth)
+app.use('/api', dashboardRouter)
+app.use('/api', categoriesRouter)
+app.use('/api', costCodesRouter)
+app.use('/api', productsRouter)
+app.use('/api', purchasesRouter)
+app.use('/api', usersRouter)
+
+app.use(notFound)
+app.use(errorHandler)
