@@ -6,7 +6,7 @@ import { canViewCosts, isAdmin } from './policy.js'
 export const requireAuth: RequestHandler = async (request, response, next) => {
   const sessionUser = request.session.user
   if (!sessionUser) {
-    response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Invalid login.' } })
+    response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in required.' } })
     return
   }
 
@@ -20,7 +20,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
   if (!account || !account.is_active) {
     request.session.destroy(() => undefined)
     response.clearCookie('purchase.sid')
-    response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Invalid login.' } })
+    response.status(401).json({ error: { code: 'UNAUTHENTICATED', message: 'Sign in required.' } })
     return
   }
 
@@ -37,7 +37,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
 
 export const requireAdmin: RequestHandler = (request, _response, next) => {
   if (!request.user) {
-    next(new ApiError(401, 'UNAUTHENTICATED', 'Invalid login.'))
+    next(new ApiError(401, 'UNAUTHENTICATED', 'Sign in required.'))
     return
   }
   if (!isAdmin(request.user.role)) {

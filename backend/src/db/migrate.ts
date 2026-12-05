@@ -18,7 +18,7 @@ async function migrate() {
     return
   }
 
-  const migration = await readFile(new URL('../../migrations/001_initial.sql', import.meta.url), 'utf8')
+  const migration = await readFile(new URL('../../../database/migrations/001_initial.sql', import.meta.url), 'utf8')
   const client = await pool.connect()
 
   try {

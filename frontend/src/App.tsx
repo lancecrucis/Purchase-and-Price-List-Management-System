@@ -77,7 +77,7 @@ export default function App() {
   }
 
   if (isCheckingSession) return <div className="session-screen" />
-  if (!user) return <LoginPage onLogin={login} />
+  if (!user) return <LoginPage onLogin={login} theme={theme} />
 
   const navigation = user.role === 'admin' ? [...baseNavigation, 'Users' as const] : baseNavigation
 

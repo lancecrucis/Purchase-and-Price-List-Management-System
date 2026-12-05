@@ -1,5 +1,5 @@
 {
-  "name": "client-system-server",
+  "name": "client-system-backend",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,9 @@
     "start": "node dist/server.js",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed-admin.ts",
+    "db:reset-admin-password": "tsx src/db/reset-admin-password.ts",
+    "db:seed-demo": "tsx src/db/seed-demo.ts",
+    "db:remove-demo": "tsx src/db/seed-demo.ts --remove",
     "test": "tsx --test src/tests/*.test.ts"
   },
   "dependencies": {
