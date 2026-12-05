@@ -215,7 +215,7 @@ export function PurchaseEntryPage({ user }: { user: User }) {
               ? centsToDecimal(toCents(row.product.numerical_value ?? '0') * BigInt(Number(row.quantity)))
               : undefined
             return <tr key={row.id}>
-              <td><div className="quantity-control">
+              <td data-label="Quantity"><div className="quantity-control">
                 <button className="quantity-stepper" type="button" aria-label="Decrease quantity" disabled={Number(row.quantity) <= 1} onClick={() => updateQuantity(row.id, String(Math.max(1, Number(row.quantity || 1) - 1)))}>−</button>
                 <input
                   ref={(element) => { quantityRefs.current[row.id] = element }}
@@ -236,13 +236,13 @@ export function PurchaseEntryPage({ user }: { user: User }) {
                 />
                 <button className="quantity-stepper" type="button" aria-label="Increase quantity" disabled={Number(row.quantity) >= 2147483647} onClick={() => updateQuantity(row.id, String(Math.min(2147483647, Number(row.quantity || 0) + 1)))}>+</button>
               </div></td>
-              <td>{row.product?.unit ?? ''}</td>
-              <td>{row.product ? row.product.product_name : <SearchCell inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
-              <td>{row.product?.unit_cost_code ?? ''}</td>
-              {canViewCosts && <td className="numeric-cell">{row.product ? formatMoney(row.product.numerical_value) : ''}</td>}
-              <td className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
-              {canViewCosts && <td className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td>}
-              <td><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
+              <td data-label="Unit">{row.product?.unit ?? ''}</td>
+              <td data-label="Product" className="purchase-product-cell">{row.product ? row.product.product_name : <SearchCell inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
+              <td data-label="Product code">{row.product?.unit_cost_code ?? ''}</td>
+              {canViewCosts && <td data-label="Unit cost" className="numeric-cell">{row.product ? formatMoney(row.product.numerical_value) : ''}</td>}
+              <td data-label="Selling price" className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
+              {canViewCosts && <td data-label="Total" className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td>}
+              <td data-label="" className="purchase-remove-cell"><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
             </tr>
           })}</tbody>
         </table>
