@@ -62,4 +62,9 @@ export type DashboardData = {
   total_products: number
   total_purchase_records: number
   recent_purchases: PurchaseSummary[]
+  monthly_activity: Array<{
+    month: string
+    purchase_count: number
+    total_amount?: string
+  }>
 }

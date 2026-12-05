@@ -115,7 +115,7 @@ export default function App() {
         </header>
 
         <main className="main-content" key={page}>
-          {page === 'Dashboard' && <DashboardPage onNavigate={setPage} />}
+          {page === 'Dashboard' && <DashboardPage onNavigate={setPage} canViewCosts={user.can_view_costs} />}
           {page === 'Price List' && <PriceListPage user={user} />}
           {page === 'Purchase Entry' && <PurchaseEntryPage user={user} />}
           {page === 'Purchase Records' && <PurchaseRecordsPage user={user} />}

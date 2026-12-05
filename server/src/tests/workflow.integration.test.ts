@@ -121,7 +121,15 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
 
     const adminDashboard = await request('/dashboard', {}, adminCookie)
     assert.equal(adminDashboard.response.status, 200)
-    assert.equal((adminDashboard.payload as { total_purchase_records: number }).total_purchase_records, purchaseCountBefore + 1)
+    const adminDashboardData = adminDashboard.payload as {
+      total_purchase_records: number
+      monthly_activity: Array<{ month: string; purchase_count: number; total_amount?: string }>
+    }
+    assert.equal(adminDashboardData.total_purchase_records, purchaseCountBefore + 1)
+    assert.equal(adminDashboardData.monthly_activity.length, 6)
+    assert.match(adminDashboardData.monthly_activity[5].month, /^\d{4}-\d{2}$/)
+    assert.equal(adminDashboardData.monthly_activity[5].purchase_count, 1)
+    assert.equal(adminDashboardData.monthly_activity[5].total_amount, '30.75')
 
     const staffCreate = await request('/users', {
       method: 'POST',
@@ -157,6 +165,14 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     assert.equal(staffPurchase.response.status, 201)
     const staffPurchaseData = staffPurchase.payload?.data as Record<string, unknown> & { id: string }
     assert.equal(Object.hasOwn(staffPurchaseData, 'total_amount'), false)
+    const staffDashboard = await request('/dashboard', {}, staffCookie)
+    const staffDashboardData = staffDashboard.payload as {
+      monthly_activity: Array<{ month: string; purchase_count: number; total_amount?: string }>
+    }
+    assert.equal(staffDashboard.response.status, 200)
+    assert.equal(staffDashboardData.monthly_activity.length, 6)
+    assert.equal(staffDashboardData.monthly_activity.reduce((sum, month) => sum + month.purchase_count, 0), 1)
+    assert.equal(Object.hasOwn(staffDashboardData.monthly_activity[5], 'total_amount'), false)
 
     const staffRecords = await request('/purchases', {}, staffCookie)
     const staffRows = staffRecords.payload?.data as Array<Record<string, unknown>>
