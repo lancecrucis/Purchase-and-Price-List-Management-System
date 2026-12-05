@@ -28,7 +28,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
   const passwordHash = await bcrypt.hash(password, 4)
 
   await pool.query(
-    `INSERT INTO users (username, password_hash, code_name, role, can_view_costs)
+    `INSERT INTO users (username, password_hash, full_name, role, can_view_costs)
      VALUES ($1, $2, $3, 'admin', true) RETURNING id`,
     [`${unique}-admin`, passwordHash, `${unique} owner`],
   )
@@ -135,7 +135,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
       method: 'POST',
       body: JSON.stringify({
         username: `${unique}-staff`,
-        code_name: `${unique} staff`,
+        full_name: `${unique} staff member`,
         password,
         can_view_costs: false,
       }),

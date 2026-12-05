@@ -136,7 +136,7 @@ router.get('/purchases', async (request, response) => {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-  const sortColumns: Record<string, string> = { reference: 'p.reference_number', date: 'p.created_at', staff: 'lower(u.code_name)', items: 'item_count', total: 'p.total_amount' }
+  const sortColumns: Record<string, string> = { reference: 'p.reference_number', date: 'p.created_at', staff: 'lower(u.full_name)', items: 'item_count', total: 'p.total_amount' }
   const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'p.created_at'
   const orderDirection = query.sort_direction === 'asc' ? 'ASC' : 'DESC'
   const count = await pool.query(`SELECT count(*)::int AS total FROM purchases p ${where}`, values)
@@ -144,7 +144,7 @@ router.get('/purchases', async (request, response) => {
   const pageValues = [...values, query.page_size, offset]
   const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
   const rows = await pool.query(
-    `SELECT p.id, p.reference_number, p.created_at, u.code_name AS staff_code_name,
+    `SELECT p.id, p.reference_number, p.created_at, u.full_name AS staff_name,
             (SELECT count(*)::int FROM purchase_items pi WHERE pi.purchase_id = p.id) AS item_count
             ${costColumn}
      FROM purchases p JOIN users u ON u.id = p.staff_id
@@ -168,7 +168,7 @@ router.get('/purchases/:id', async (request, response) => {
   if (request.user!.role === 'staff') values.push(request.user!.id)
   const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
   const purchase = await pool.query(
-    `SELECT p.id, p.reference_number, p.created_at, u.code_name AS staff_code_name
+    `SELECT p.id, p.reference_number, p.created_at, u.full_name AS staff_name
             ${costColumn}
      FROM purchases p JOIN users u ON u.id = p.staff_id
      WHERE p.id = $1${staffFilter}`,

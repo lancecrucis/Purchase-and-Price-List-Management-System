@@ -49,7 +49,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
     if (dateTo) params.set('date_to', dateTo)
     if (staffId && user.role === 'admin') params.set('staff_id', staffId)
     return downloadAllPages<PurchaseSummary>(`/purchases?${params}`, 'purchase-records.csv', [
-      { label: 'Reference number', value: (row) => row.reference_number }, { label: 'Date and time', value: (row) => formatManilaDate(row.created_at) }, { label: 'Staff', value: (row) => row.staff_code_name }, { label: 'Items', value: (row) => row.item_count }, ...(user.can_view_costs ? [{ label: 'Total', value: (row: PurchaseSummary) => row.total_amount }] : []),
+      { label: 'Reference number', value: (row) => row.reference_number }, { label: 'Date and time', value: (row) => formatManilaDate(row.created_at) }, { label: 'Staff', value: (row) => row.staff_name }, { label: 'Items', value: (row) => row.item_count }, ...(user.can_view_costs ? [{ label: 'Total', value: (row: PurchaseSummary) => row.total_amount }] : []),
     ])
   }
 
@@ -75,7 +75,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       <div className="filter-row">
         <label>From<input type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1) }} /></label>
         <label>To<input type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1) }} /></label>
-        {user.role === 'admin' && <label>Staff<select value={staffId} onChange={(event) => { setStaffId(event.target.value); setPage(1) }}><option value="">All staff</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.code_name}</option>)}</select></label>}
+        {user.role === 'admin' && <label>Staff<select value={staffId} onChange={(event) => { setStaffId(event.target.value); setPage(1) }}><option value="">All staff</option>{staff.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}</select></label>}
       </div>
       <div className="table-tools"><span>{records?.total ?? 0} purchase records</span><SortSelect value={`${sortBy}:${sortDirection}`} options={[{value:'date:desc',label:'Newest first'},{value:'date:asc',label:'Oldest first'},{value:'staff:asc',label:'Staff name A–Z'},...(user.can_view_costs ? [{value:'total:desc',label:'Total: high to low'},{value:'total:asc',label:'Total: low to high'}] : [])]} onChange={changeSort}/><button className="secondary-button" type="button" onClick={() => void exportRecords()}>Export CSV</button></div>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -86,7 +86,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
             <tr key={record.id}>
               <td><button className="text-button record-reference" type="button" aria-expanded={expandedId === record.id} onClick={() => void toggleDetails(record.id)}>{record.reference_number}</button></td>
               <td>{formatManilaDate(record.created_at)}</td>
-              <td>{record.staff_code_name ?? ''}</td>
+              <td>{record.staff_name ?? ''}</td>
               <td className="numeric-cell">{record.item_count}</td>
               {user.can_view_costs && <td className="numeric-cell">{formatMoney(record.total_amount)}</td>}
             </tr>

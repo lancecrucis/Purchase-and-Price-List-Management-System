@@ -11,7 +11,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
   }
 
   const result = await pool.query(
-    `SELECT id, username, code_name, role, can_view_costs, is_active
+    `SELECT id, username, full_name, role, can_view_costs, is_active
      FROM users WHERE id = $1`,
     [sessionUser.id],
   )
@@ -27,7 +27,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
   request.user = {
     id: String(account.id),
     username: account.username,
-    code_name: account.code_name,
+    full_name: account.full_name,
     role: account.role,
     can_view_costs: canViewCosts(account),
   }

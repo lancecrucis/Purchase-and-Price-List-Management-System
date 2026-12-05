@@ -6,12 +6,14 @@ import type { PageResult, StaffUser } from '../lib/types'
 
 type UserForm = {
   username: string
-  code_name: string
+  full_name: string
+  email: string
+  phone_number: string
   password: string
   can_view_costs: boolean
 }
 
-const emptyForm: UserForm = { username: '', code_name: '', password: '', can_view_costs: false }
+const emptyForm: UserForm = { username: '', full_name: '', email: '', phone_number: '', password: '', can_view_costs: false }
 
 export function UsersPage() {
   const [result, setResult] = useState<PageResult<StaffUser> | null>(null)
@@ -21,6 +23,7 @@ export function UsersPage() {
   const [editing, setEditing] = useState<StaffUser | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<UserForm>(emptyForm)
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -44,10 +47,13 @@ export function UsersPage() {
     setShowForm(true)
     setForm(user ? {
       username: user.username,
-      code_name: user.code_name,
+      full_name: user.full_name,
+      email: user.email ?? '',
+      phone_number: user.phone_number ?? '',
       password: '',
       can_view_costs: user.can_view_costs,
     } : emptyForm)
+    setShowPassword(false)
     setError('')
   }
 
@@ -95,6 +101,15 @@ export function UsersPage() {
     }
   }
 
+  async function reactivate(user: StaffUser) {
+    try {
+      await put(`/users/${user.id}`, { is_active: true })
+      await loadUsers()
+    } catch {
+      setError('Unable to reactivate user. Try again.')
+    }
+  }
+
   return (
     <div className="page-stack">
       <div className="page-heading-row"><h1>Users</h1><button className="primary-button" type="button" onClick={() => startEdit()}>Add staff</button></div>
@@ -105,20 +120,22 @@ export function UsersPage() {
         <h2 id="staff-form-title">{editing ? 'Edit staff' : 'Add staff'}</h2>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-grid">
+          <label>Full name<input required maxLength={120} autoComplete="name" value={form.full_name} onChange={(event) => setForm({ ...form, full_name: event.target.value })} /></label>
           <label>Username<input required maxLength={80} autoComplete="username" autoCapitalize="none" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
-          <label>Code name<input required maxLength={80} value={form.code_name} onChange={(event) => setForm({ ...form, code_name: event.target.value })} /></label>
-          <label>{editing ? 'New password (optional)' : 'Password'}<input type="password" autoComplete="new-password" required={!editing} minLength={12} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><span className="form-hint">Use at least 12 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
+          <label>Email (optional)<input type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+          <label>Phone number (optional)<input type="tel" maxLength={40} autoComplete="tel" value={form.phone_number} onChange={(event) => setForm({ ...form, phone_number: event.target.value })} /></label>
+          <label>{editing ? 'New password (optional)' : 'Password'}<div className="login-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={12} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div><span className="form-hint">Use at least 12 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
           <label className="checkbox-label"><input type="checkbox" checked={form.can_view_costs} onChange={(event) => setForm({ ...form, can_view_costs: event.target.checked})} />Can view costs</label>
         </div>
-        <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null) }}>Cancel</button></div>
+        <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null); setShowPassword(false) }}>Cancel</button></div>
       </form></div>}
 
-      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Code name', value: (row) => row.code_name }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
+      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Full name', value: (row) => row.full_name }, { label: 'Email', value: (row) => row.email ?? '' }, { label: 'Phone number', value: (row) => row.phone_number ?? '' }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
       <div className="table-frame"><table>
-        <thead><tr><th>Username</th><th>Code name</th><th>Costs</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Username</th><th>Full name</th><th>Contact details</th><th>Costs</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{result?.data.map((user) => <tr key={user.id}>
-          <td>{user.username}</td><td>{user.code_name}</td><td>{user.can_view_costs ? 'On' : 'Off'}</td><td>{user.is_active ? 'Active' : 'Inactive'}</td>
-          <td><div className="button-row compact"><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button>{user.is_active && <button className="text-button" type="button" onClick={() => void deactivate(user)}>Deactivate</button>}</div></td>
+          <td>{user.username}</td><td>{user.full_name}</td><td><div className="staff-contact"><span>{user.email || 'No email'}</span><span>{user.phone_number || 'No phone number'}</span></div></td><td>{user.can_view_costs ? 'On' : 'Off'}</td><td>{user.is_active ? 'Active' : 'Inactive'}</td>
+          <td><div className="button-row compact"><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button>{user.is_active ? <button className="text-button" type="button" onClick={() => void deactivate(user)}>Deactivate</button> : <button className="text-button" type="button" onClick={() => void reactivate(user)}>Reactivate</button>}</div></td>
         </tr>)}</tbody>
       </table></div>
       {result && <Pagination page={result.page} pageSize={result.page_size} total={result.total} onPageChange={setPage} />}

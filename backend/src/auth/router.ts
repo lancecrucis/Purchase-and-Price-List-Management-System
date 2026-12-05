@@ -22,7 +22,7 @@ const loginSchema = z.object({
 router.post('/login', loginLimiter, async (request, response) => {
   const input = parseInput(loginSchema, request.body)
   const result = await pool.query(
-    `SELECT id, username, password_hash, code_name, role, can_view_costs
+    `SELECT id, username, password_hash, full_name, role, can_view_costs
      FROM users WHERE username = $1 AND is_active = true`,
     [input.username],
   )
@@ -38,7 +38,7 @@ router.post('/login', loginLimiter, async (request, response) => {
   request.session.user = {
     id: String(account.id),
     username: account.username,
-    code_name: account.code_name,
+    full_name: account.full_name,
     role: account.role,
     can_view_costs: account.role === 'admin' || account.can_view_costs,
   }

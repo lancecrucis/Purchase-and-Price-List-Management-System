@@ -3,7 +3,7 @@ export type Role = 'admin' | 'staff'
 export type User = {
   id: string
   username: string
-  code_name: string
+  full_name: string
   role: Role
   can_view_costs: boolean
 }
@@ -34,7 +34,7 @@ export type PurchaseSummary = {
   id: string
   reference_number: string
   created_at: string
-  staff_code_name?: string
+  staff_name?: string
   item_count: number
   total_amount?: string
 }
@@ -54,6 +54,8 @@ export type PurchaseItem = {
 export type PurchaseDetail = PurchaseSummary & { items: PurchaseItem[] }
 
 export type StaffUser = User & {
+  email: string | null
+  phone_number: string | null
   is_active: boolean
   created_at: string
 }

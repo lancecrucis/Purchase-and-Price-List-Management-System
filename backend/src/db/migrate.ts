@@ -2,7 +2,7 @@ import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import { pool } from './pool.js'
 
-const version = '001_initial'
+const migrations = ['001_initial', '002_staff_details', '003_remove_code_name'] as const
 
 async function migrate() {
   await pool.query(`
@@ -12,26 +12,28 @@ async function migrate() {
     )
   `)
 
-  const applied = await pool.query('SELECT 1 FROM schema_migrations WHERE version = $1', [version])
-  if (applied.rowCount) {
-    console.log(`Migration ${version} already applied`)
-    return
-  }
+  for (const version of migrations) {
+    const applied = await pool.query('SELECT 1 FROM schema_migrations WHERE version = $1', [version])
+    if (applied.rowCount) {
+      console.log(`Migration ${version} already applied`)
+      continue
+    }
 
-  const migration = await readFile(new URL('../../../database/migrations/001_initial.sql', import.meta.url), 'utf8')
-  const client = await pool.connect()
+    const migration = await readFile(new URL('../../../database/migrations/' + version + '.sql', import.meta.url), 'utf8')
+    const client = await pool.connect()
 
-  try {
-    await client.query('BEGIN')
-    await client.query(migration)
-    await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version])
-    await client.query('COMMIT')
-    console.log(`Migration ${version} applied`)
-  } catch (error) {
-    await client.query('ROLLBACK')
-    throw error
-  } finally {
-    client.release()
+    try {
+      await client.query('BEGIN')
+      await client.query(migration)
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version])
+      await client.query('COMMIT')
+      console.log(`Migration ${version} applied`)
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 }
 
