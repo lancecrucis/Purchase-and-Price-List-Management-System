@@ -3,7 +3,7 @@ import connectPgSimple from 'connect-pg-simple'
 import cors from 'cors'
 import express from 'express'
 import session from 'express-session'
-import helmet from 'helmet'
+import helmetImport from 'helmet'
 import { ApiError, errorHandler, notFound } from './api/errors.js'
 import { z } from 'zod'
 import { requireAuth } from './auth/middleware.js'
@@ -22,6 +22,8 @@ const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:5173')
   .map((origin) => origin.trim())
   .filter(Boolean)
 const PgStore = connectPgSimple(session)
+
+const helmet = helmetImport as unknown as (options?: Record<string, unknown>) => express.RequestHandler
 
 export const app = express()
 app.disable('x-powered-by')
