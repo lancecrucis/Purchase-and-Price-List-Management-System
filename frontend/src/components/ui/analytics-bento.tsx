@@ -20,7 +20,7 @@ const productPeriods: Array<{ value: ProductPeriod; label: string }> = [
   { value: 'year', label: 'Year' },
 ]
 
-function TopProducts({ products }: { products: DashboardData['top_products'] }) {
+function TopProducts({ products, canViewCosts }: { products: DashboardData['top_products']; canViewCosts: boolean }) {
   const [period, setPeriod] = useState<ProductPeriod>('year')
   const [productsByPeriod, setProductsByPeriod] = useState<Partial<Record<ProductPeriod, TopProduct[]>>>({ year: products })
   const [loading, setLoading] = useState(false)
@@ -54,7 +54,7 @@ function TopProducts({ products }: { products: DashboardData['top_products'] }) 
     </div>
     {loading ? <p className="dashboard-empty" role="status">Loading products…</p> : error ? <p className="dashboard-empty" role="alert">{error}</p> : visibleProducts.length ? <ol className="top-products-list">{visibleProducts.map((product, index) => <li className="top-product" key={product.product_id}>
       <span className="top-product-rank">{String(index + 1).padStart(2, '0')}</span>
-      <div className="top-product-main"><div className="top-product-copy"><strong>{product.product_name}</strong><span>{product.product_code}</span></div><span className="top-product-quantity">{product.quantity_purchased.toLocaleString()} units</span></div>
+      <div className="top-product-main"><div className="top-product-copy"><strong>{product.product_name}</strong>{canViewCosts && product.product_code && <span>{product.product_code}</span>}</div><span className="top-product-quantity">{product.quantity_purchased.toLocaleString()} units</span></div>
     </li>)}</ol> : <p className="dashboard-empty">No purchases were recorded in this period.</p>}
   </article>
 }
@@ -69,6 +69,6 @@ export function AnalyticsBento({ data, canViewCosts }: AnalyticsBentoProps) {
       <article className="dashboard-kpi"><span>All-time purchase records</span><strong>{data.total_purchase_records.toLocaleString()}</strong><small>Recorded purchases</small></article>
     </section>
     {canViewCosts && <Suspense fallback={<article className="dashboard-panel dashboard-spend-panel dashboard-chart-loading">Loading spending chart…</article>}><SpendChart months={data.monthly_activity} /></Suspense>}
-    <TopProducts products={data.top_products} />
+    <TopProducts products={data.top_products} canViewCosts={canViewCosts} />
   </div>
 }

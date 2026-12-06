@@ -46,7 +46,9 @@ export function snapshotPurchaseItem(product: ProductForPurchase, quantity: numb
 export function purchaseItemResponse<T extends Record<string, unknown>>(row: T, canViewCosts: boolean) {
   if (canViewCosts) return row
   return Object.fromEntries(Object.entries(row).filter(([key]) =>
-    key !== 'numerical_unit_cost_snapshot' && key !== 'total_amount'))
+    key !== 'unit_cost_code_snapshot' && key !== 'unit_cost_code' &&
+    key !== 'numerical_unit_cost_snapshot' && key !== 'unit_cost_amount' &&
+    key !== 'line_total_amount' && key !== 'total_amount'))
 }
 
 export function purchaseSummaryResponse<T extends Record<string, unknown>>(row: T, canViewCosts: boolean) {

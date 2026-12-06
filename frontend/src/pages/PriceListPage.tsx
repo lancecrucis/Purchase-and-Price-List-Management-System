@@ -234,13 +234,13 @@ export function PriceListPage({ user }: { user: User }) {
 
       <label className="search-field">
         <span className="visually-hidden">Search</span>
-        <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder={tab === 'Products' ? 'Search name, code, category, unit or price' : 'Search'} />
+        <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder={tab === 'Products' ? `Search name, category, unit or price${admin ? ', cost code' : ''}` : 'Search'} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
 
       {tab === 'Products' && <>
         <div className="table-tools"><span>{products?.total ?? 0} products</span><SortSelect value={`${sortBy}:${sortDirection}`} options={[{value:'recent:desc',label:'Recent first'},{value:'product:asc',label:'Product name A–Z'},{value:'product:desc',label:'Product name Z–A'},{value:'selling_price:asc',label:'Price: low to high'},{value:'selling_price:desc',label:'Price: high to low'}]} onChange={changeSort}/><button className="secondary-button" type="button" onClick={() => void downloadAllPages<Product>(`/products?search=${encodeURIComponent(debouncedSearch)}&sort_by=${sortBy}&sort_direction=${sortDirection}`, 'products.csv', [
-          { label: 'Product', value: (row) => row.product_name }, { label: 'Category', value: (row) => row.category_name }, { label: 'Unit', value: (row) => row.unit }, { label: 'Product code', value: (row) => row.unit_cost_code }, { label: 'Selling price', value: (row) => row.selling_price }, ...(user.can_view_costs ? [{ label: 'Unit cost', value: (row: Product) => row.numerical_value }] : []),
+          { label: 'Product', value: (row) => row.product_name }, { label: 'Category', value: (row) => row.category_name }, { label: 'Unit', value: (row) => row.unit }, ...(admin ? [{ label: 'Cost code', value: (row: Product) => row.unit_cost_code ?? '' }] : []), { label: 'Selling price', value: (row) => row.selling_price }, ...(admin ? [{ label: 'Unit cost', value: (row: Product) => row.numerical_value ?? '' }] : []),
         ])}>Export CSV</button></div>
         {showProductForm && admin ? (
           <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setShowProductForm(false) }}>
@@ -260,16 +260,16 @@ export function PriceListPage({ user }: { user: User }) {
         ) : null}
         <div className="table-frame">
           <table>
-            <thead><tr><th>Product</th><th>Category</th><th>Unit</th><th>Product code</th><th className="numeric-cell">Selling price</th>{user.can_view_costs && <th className="numeric-cell">Unit cost</th>}{admin && <th className="price-actions-heading">Actions</th>}</tr></thead>
+            <thead><tr><th>Product</th><th>Category</th><th>Unit</th>{admin && <th>Cost code</th>}<th className="numeric-cell">Selling price</th>{admin && <th className="numeric-cell">Unit cost</th>}{admin && <th className="price-actions-heading">Actions</th>}</tr></thead>
             <tbody>{products?.data.map((product) => <tr key={product.id}>
-              <td>{product.product_name}</td><td>{product.category_name}</td><td>{product.unit}</td><td>{product.unit_cost_code}</td>
+              <td>{product.product_name}</td><td>{product.category_name}</td><td>{product.unit}</td>{admin && <td>{product.unit_cost_code}</td>}
               <td className="numeric-cell">{formatMoney(product.selling_price)}</td>
-              {user.can_view_costs && <td className="numeric-cell">{formatMoney(product.numerical_value)}</td>}
+              {admin && <td className="numeric-cell">{formatMoney(product.numerical_value ?? '')}</td>}
               {admin && <td className="price-actions-cell"><div className="button-row compact"><button className="text-button" type="button" onClick={() => startProductEdit(product)}>Edit</button><button className="text-button" type="button" onClick={() => void archiveProduct(product)}>Delete</button></div></td>}
             </tr>)}</tbody>
           </table>
         </div>
-        {products?.data.length === 0 && <p className="analytics-muted">{debouncedSearch ? 'No products match your search. Try a different product name or code.' : admin ? 'No products yet. Select “Add product” to create your first one.' : 'No products have been added yet. Ask an administrator to add products.'}</p>}
+        {products?.data.length === 0 && <p className="analytics-muted">{debouncedSearch ? `No products match your search. Try another ${admin ? 'name or cost code' : 'name, category, unit or price'}.` : admin ? 'No products yet. Select “Add product” to create your first one.' : 'No products have been added yet. Ask an administrator to add products.'}</p>}
         {products && <Pagination page={products.page} pageSize={products.page_size} total={products.total} onPageChange={setPage} />}
       </>}
 

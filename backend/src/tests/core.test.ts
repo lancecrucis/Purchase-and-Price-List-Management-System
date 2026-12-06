@@ -39,10 +39,14 @@ test('saved purchase snapshots retain values after catalog values change', () =>
   assert.equal(saved.total_amount, '175.00')
 })
 
-test('staff without cost permission receive no numerical or derived cost amounts', () => {
+test('non-admin responses hide encoded and numeric cost information', () => {
   const item = {
     id: '1',
+    unit_cost_code_snapshot: 'LT',
+    unit_cost_code: 'LT',
     numerical_unit_cost_snapshot: '10.00',
+    unit_cost_amount: '10.00',
+    line_total_amount: '20.00',
     total_amount: '20.00',
     selling_price_snapshot: '30.00',
     quantity: 2,
@@ -58,8 +62,7 @@ test('staff without cost permission receive no numerical or derived cost amounts
 test('authorized cost responses include costs and admins always have access', () => {
   assert.equal(isAdmin('admin'), true)
   assert.equal(isAdmin('staff'), false)
-  assert.equal(canViewCosts({ role: 'admin', can_view_costs: false }), true)
-  assert.equal(canViewCosts({ role: 'staff', can_view_costs: false }), false)
-  assert.equal(canViewCosts({ role: 'staff', can_view_costs: true }), true)
+  assert.equal(canViewCosts({ role: 'admin' }), true)
+  assert.equal(canViewCosts({ role: 'staff' }), false)
   assert.match(productCostColumn(true), /numerical_value/)
 })

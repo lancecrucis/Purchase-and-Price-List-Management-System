@@ -102,7 +102,7 @@ router.post('/purchases', async (request, response) => {
       created_at: purchase.rows[0].created_at,
       total_amount: totalAmount,
     }
-    response.status(201).json({ data: purchaseSummaryResponse(saved, request.user!.can_view_costs) })
+    response.status(201).json({ data: purchaseSummaryResponse(saved, request.user!.role === 'admin') })
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
@@ -136,13 +136,15 @@ router.get('/purchases', async (request, response) => {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
-  const sortColumns: Record<string, string> = { reference: 'p.reference_number', date: 'p.created_at', staff: 'lower(u.full_name)', items: 'item_count', total: 'p.total_amount' }
+  const sortColumns: Record<string, string> = { reference: 'p.reference_number', date: 'p.created_at', staff: 'lower(u.full_name)', items: 'item_count' }
+  if (request.user!.role === 'admin') sortColumns.total = 'p.total_amount'
   const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'p.created_at'
   const orderDirection = query.sort_direction === 'asc' ? 'ASC' : 'DESC'
   const count = await pool.query(`SELECT count(*)::int AS total FROM purchases p ${where}`, values)
   const offset = (query.page - 1) * query.page_size
   const pageValues = [...values, query.page_size, offset]
-  const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
+  const canViewCosts = request.user!.role === 'admin'
+  const costColumn = canViewCosts ? ', p.total_amount::text AS total_amount' : ''
   const rows = await pool.query(
     `SELECT p.id, p.reference_number, p.created_at, u.full_name AS staff_name,
             (SELECT count(*)::int FROM purchase_items pi WHERE pi.purchase_id = p.id) AS item_count
@@ -154,7 +156,7 @@ router.get('/purchases', async (request, response) => {
     pageValues,
   )
   response.json(withPage(
-    rows.rows.map((row) => purchaseSummaryResponse(row, request.user!.can_view_costs)),
+    rows.rows.map((row) => purchaseSummaryResponse(row, request.user!.role === 'admin')),
     query.page,
     query.page_size,
     count.rows[0].total,
@@ -184,14 +186,15 @@ router.get('/purchases/export-items', async (request, response) => {
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
   const count = await pool.query(`SELECT count(*)::int AS total FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id ${where}`, values)
   const pageValues = [...values, query.page_size, (query.page - 1) * query.page_size]
-  const costFields = request.user!.can_view_costs
+  const canViewCosts = request.user!.role === 'admin'
+  const costFields = canViewCosts
     ? ', pi.numerical_unit_cost_snapshot::text AS unit_cost_amount, pi.total_amount::text AS line_total_amount'
     : ''
+  const encodedCostField = canViewCosts ? ', pi.unit_cost_code_snapshot AS unit_cost_code' : ''
   const items = await pool.query(
     `SELECT p.reference_number, p.created_at, u.full_name AS staff_name,
             pi.quantity, pi.unit_snapshot AS unit, pi.product_name_snapshot AS product_name,
-            pi.unit_cost_code_snapshot AS unit_cost_code,
-            pi.selling_price_snapshot::text AS selling_price${costFields}
+            pi.selling_price_snapshot::text AS selling_price${encodedCostField}${costFields}
      FROM purchase_items pi
      JOIN purchases p ON p.id = pi.purchase_id
      JOIN users u ON u.id = p.staff_id
@@ -208,7 +211,8 @@ router.get('/purchases/:id', async (request, response) => {
   const values: unknown[] = [id]
   const staffFilter = request.user!.role === 'staff' ? ' AND p.staff_id = $2' : ''
   if (request.user!.role === 'staff') values.push(request.user!.id)
-  const costColumn = request.user!.can_view_costs ? ', p.total_amount::text AS total_amount' : ''
+  const canViewCosts = request.user!.role === 'admin'
+  const costColumn = canViewCosts ? ', p.total_amount::text AS total_amount' : ''
   const purchase = await pool.query(
     `SELECT p.id, p.reference_number, p.created_at, u.full_name AS staff_name
             ${costColumn}
@@ -218,21 +222,20 @@ router.get('/purchases/:id', async (request, response) => {
   )
   if (!purchase.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')
 
-  const itemCostColumns = request.user!.can_view_costs
-    ? ', pi.numerical_unit_cost_snapshot::text AS numerical_unit_cost_snapshot, pi.total_amount::text AS total_amount'
+  const itemCostColumns = canViewCosts
+    ? ', pi.unit_cost_code_snapshot, pi.numerical_unit_cost_snapshot::text AS numerical_unit_cost_snapshot, pi.total_amount::text AS total_amount'
     : ''
   const items = await pool.query(
     `SELECT pi.id, pi.product_id, pi.product_name_snapshot, pi.unit_snapshot,
-            pi.unit_cost_code_snapshot, pi.selling_price_snapshot::text AS selling_price_snapshot,
-            pi.quantity${itemCostColumns}
+            pi.selling_price_snapshot::text AS selling_price_snapshot, pi.quantity${itemCostColumns}
      FROM purchase_items pi WHERE pi.purchase_id = $1 ORDER BY pi.id`,
     [id],
   )
 
   response.json({
     data: {
-      ...purchaseSummaryResponse(purchase.rows[0], request.user!.can_view_costs),
-      items: items.rows.map((item) => purchaseItemResponse(item, request.user!.can_view_costs)),
+      ...purchaseSummaryResponse(purchase.rows[0], canViewCosts),
+      items: items.rows.map((item) => purchaseItemResponse(item, canViewCosts)),
     },
   })
 })

@@ -15,7 +15,7 @@ type PurchaseExportItem = {
   quantity: number
   unit: string
   product_name: string
-  unit_cost_code: string
+  unit_cost_code?: string
   selling_price: string
   unit_cost_amount?: string
   line_total_amount?: string
@@ -70,7 +70,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       { label: 'Quantity', value: (row) => row.quantity },
       { label: 'Unit', value: (row) => row.unit },
       { label: 'Product', value: (row) => row.product_name },
-      { label: 'Encoded unit cost', value: (row) => row.unit_cost_code },
+      ...(user.can_view_costs ? [{ label: 'Encoded unit cost', value: (row: PurchaseExportItem) => row.unit_cost_code }] : []),
       ...(user.can_view_costs ? [{ label: 'Numeric unit cost', value: (row: PurchaseExportItem) => row.unit_cost_amount }] : []),
       { label: 'Selling price', value: (row) => row.selling_price },
       ...(user.can_view_costs ? [
@@ -92,7 +92,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       { label: 'Quantity', width: 11, value: (row) => row.quantity },
       { label: 'Unit', width: 12, value: (row) => row.unit },
       { label: 'Product', width: 30, value: (row) => row.product_name },
-      { label: 'Encoded unit cost', width: 17, value: (row) => row.unit_cost_code },
+      ...(user.can_view_costs ? [{ label: 'Encoded unit cost', width: 17, value: (row: PurchaseExportItem) => row.unit_cost_code }] : []),
       ...(user.can_view_costs ? [{ label: 'Numeric unit cost', width: 17, value: (row: PurchaseExportItem) => Number(row.unit_cost_amount ?? 0), numberFormat: '₱#,##0.00' }] : []),
       { label: 'Selling price', width: 16, value: (row) => Number(row.selling_price), numberFormat: '₱#,##0.00' },
       ...(user.can_view_costs ? [

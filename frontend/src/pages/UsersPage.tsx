@@ -10,10 +10,9 @@ type UserForm = {
   email: string
   phone_number: string
   password: string
-  can_view_costs: boolean
 }
 
-const emptyForm: UserForm = { username: '', full_name: '', email: '', phone_number: '', password: '', can_view_costs: false }
+const emptyForm: UserForm = { username: '', full_name: '', email: '', phone_number: '', password: '' }
 
 export function UsersPage() {
   const [result, setResult] = useState<PageResult<StaffUser> | null>(null)
@@ -53,7 +52,6 @@ export function UsersPage() {
       email: user.email ?? '',
       phone_number: user.phone_number ?? '',
       password: '',
-      can_view_costs: user.can_view_costs,
     } : emptyForm)
     setShowPassword(false)
     setError('')
@@ -131,7 +129,6 @@ export function UsersPage() {
           <label>Email (optional)<input type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
           <label>Phone number (optional)<input type="tel" maxLength={40} autoComplete="tel" value={form.phone_number} onChange={(event) => setForm({ ...form, phone_number: event.target.value })} /></label>
           <label>{editing ? 'New password (optional)' : 'Password'}<div className="login-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={6} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div><span className="form-hint">Use at least 6 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
-          <label className="checkbox-label"><input type="checkbox" checked={form.can_view_costs} onChange={(event) => setForm({ ...form, can_view_costs: event.target.checked})} />Can view costs</label>
         </div>
         <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null); setShowPassword(false) }}>Cancel</button></div>
       </form></div>}
@@ -142,11 +139,11 @@ export function UsersPage() {
         <div className="button-row"><button className="primary-button" type="button" disabled={statusPendingId === staffToDeactivate.id} onClick={() => void updateStatus(staffToDeactivate, false)}>Deactivate</button><button className="secondary-button" type="button" disabled={statusPendingId === staffToDeactivate.id} onClick={() => setStaffToDeactivate(null)}>Cancel</button></div>
       </section></div>}
 
-      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Full name', value: (row) => row.full_name }, { label: 'Email', value: (row) => row.email ?? '' }, { label: 'Phone number', value: (row) => row.phone_number ?? '' }, { label: 'Can view costs', value: (row) => row.can_view_costs ? 'Yes' : 'No' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
+      <div className="table-tools"><span>{result?.total ?? 0} staff accounts</span><button className="secondary-button" type="button" onClick={() => void downloadAllPages<StaffUser>(`/users?search=${encodeURIComponent(debouncedSearch)}`, 'staff.csv', [{ label: 'Username', value: (row) => row.username }, { label: 'Full name', value: (row) => row.full_name }, { label: 'Email', value: (row) => row.email ?? '' }, { label: 'Phone number', value: (row) => row.phone_number ?? '' }, { label: 'Status', value: (row) => row.is_active ? 'Active' : 'Inactive' }])}>Export CSV</button></div>
       <div className="table-frame"><table>
-        <thead><tr><th>Username</th><th>Full name</th><th>Contact details</th><th>Costs</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Username</th><th>Full name</th><th>Contact details</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{result?.data.map((user) => <tr key={user.id}>
-          <td>{user.username}</td><td>{user.full_name}</td><td><div className="staff-contact"><span>{user.email || 'No email'}</span><span>{user.phone_number || 'No phone number'}</span></div></td><td>{user.can_view_costs ? 'On' : 'Off'}</td>
+          <td>{user.username}</td><td>{user.full_name}</td><td><div className="staff-contact"><span>{user.email || 'No email'}</span><span>{user.phone_number || 'No phone number'}</span></div></td>
           <td><button className="status-switch" type="button" role="switch" aria-checked={user.is_active} aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.full_name}`} disabled={statusPendingId === user.id} onClick={() => void toggleStatus(user)}><span className="status-switch-track"><span /></span><span>{user.is_active ? 'Active' : 'Inactive'}</span></button></td>
           <td><button className="text-button" type="button" onClick={() => startEdit(user)}>Edit</button></td>
         </tr>)}</tbody>

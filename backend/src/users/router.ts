@@ -13,7 +13,6 @@ const createUserSchema = z.object({
   email: z.union([z.string().trim().email().max(254), z.literal('')]).optional(),
   phone_number: z.string().trim().max(40).optional(),
   password: z.string().min(6).max(200),
-  can_view_costs: z.boolean().default(false),
 })
 const updateUserSchema = z.object({
   username: z.string().trim().min(1).max(80).optional(),
@@ -21,7 +20,6 @@ const updateUserSchema = z.object({
   email: z.union([z.string().trim().email().max(254), z.literal('')]).nullable().optional(),
   phone_number: z.string().trim().max(40).nullable().optional(),
   password: z.string().min(6).max(200).optional(),
-  can_view_costs: z.boolean().optional(),
   is_active: z.boolean().optional(),
 })
 
@@ -31,11 +29,11 @@ router.get('/users', async (request, response) => {
   const query = parseInput(paginationSchema.extend(sortSchema.shape), request.query)
   const offset = (query.page - 1) * query.page_size
   const pattern = `%${query.search}%`
-  const sortColumns: Record<string, string> = { username: 'lower(username)', full_name: 'lower(full_name)', costs: 'can_view_costs', status: 'is_active' }
+  const sortColumns: Record<string, string> = { username: 'lower(username)', full_name: 'lower(full_name)', status: 'is_active' }
   const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'lower(full_name)'
   const orderDirection = query.sort_direction === 'desc' ? 'DESC' : 'ASC'
   const result = await pool.query(
-    `SELECT id, username, full_name, email, phone_number, role, can_view_costs, is_active, created_at,
+    `SELECT id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at,
             count(*) OVER()::int AS total
      FROM users
      WHERE role = 'staff' AND ($1 = '' OR username ILIKE $2 OR full_name ILIKE $2 OR email ILIKE $2 OR phone_number ILIKE $2)
@@ -55,9 +53,9 @@ router.post('/users', async (request, response) => {
   const hash = await bcrypt.hash(input.password, 12)
   const result = await pool.query(
     `INSERT INTO users (username, password_hash, full_name, email, phone_number, role, can_view_costs)
-     VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), 'staff', $6)
-     RETURNING id, username, full_name, email, phone_number, role, can_view_costs, is_active, created_at`,
-    [input.username, hash, input.full_name, input.email ?? '', input.phone_number ?? '', input.can_view_costs],
+     VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), 'staff', false)
+     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at`,
+    [input.username, hash, input.full_name, input.email ?? '', input.phone_number ?? ''],
   )
   response.status(201).json({ data: result.rows[0] })
 })
@@ -69,7 +67,7 @@ router.put('/users/:id', async (request, response) => {
 
   const assignments: string[] = []
   const values: unknown[] = []
-  for (const field of ['username', 'full_name', 'email', 'phone_number', 'can_view_costs', 'is_active'] as const) {
+  for (const field of ['username', 'full_name', 'email', 'phone_number', 'is_active'] as const) {
     if (input[field] !== undefined) {
       values.push((field === 'email' || field === 'phone_number') && input[field] === '' ? null : input[field])
       assignments.push(`${field} = $${values.length}`)
@@ -84,7 +82,7 @@ router.put('/users/:id', async (request, response) => {
   const result = await pool.query(
     `UPDATE users SET ${assignments.join(', ')}
      WHERE id = $${values.length} AND role = 'staff'
-     RETURNING id, username, full_name, email, phone_number, role, can_view_costs, is_active, created_at`,
+     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at`,
     values,
   )
   if (!result.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')

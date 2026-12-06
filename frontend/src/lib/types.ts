@@ -25,7 +25,7 @@ export type Product = {
   category_name: string
   unit: string
   unit_cost_code_id: string
-  unit_cost_code: string
+  unit_cost_code?: string
   selling_price: string
   numerical_value?: string
 }
@@ -44,7 +44,7 @@ export type PurchaseItem = {
   product_id: string
   product_name_snapshot: string
   unit_snapshot: string
-  unit_cost_code_snapshot: string
+  unit_cost_code_snapshot?: string
   numerical_unit_cost_snapshot?: string
   selling_price_snapshot: string
   quantity: number
@@ -69,7 +69,7 @@ export type DashboardData = {
   top_products: Array<{
     product_id: string
     product_name: string
-    product_code: string
+    product_code?: string
     quantity_purchased: number
   }>
   recent_purchases: PurchaseSummary[]

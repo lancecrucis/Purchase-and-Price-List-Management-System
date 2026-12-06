@@ -149,6 +149,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     const staffProduct = (staffProducts.payload?.data as Array<Record<string, unknown>>)[0]
     assert.ok(staffProduct)
     assert.equal(Object.hasOwn(staffProduct, 'numerical_value'), false)
+    assert.equal(Object.hasOwn(staffProduct, 'unit_cost_code'), false)
 
     const deniedProducts = await request('/products', {
       method: 'POST', body: JSON.stringify({}),
@@ -181,24 +182,32 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     const staffDetails = await request(`/purchases/${staffPurchaseData.id}`, {}, staffCookie)
     const staffDetail = staffDetails.payload?.data as Record<string, unknown> & { items: Array<Record<string, unknown>> }
     assert.equal(Object.hasOwn(staffDetail, 'total_amount'), false)
+    assert.equal(Object.hasOwn(staffDetail.items[0], 'unit_cost_code_snapshot'), false)
     assert.equal(Object.hasOwn(staffDetail.items[0], 'numerical_unit_cost_snapshot'), false)
     assert.equal(Object.hasOwn(staffDetail.items[0], 'total_amount'), false)
+
+    const staffExport = await request('/purchases/export-items', {}, staffCookie)
+    const exportedItem = (staffExport.payload?.data as Array<Record<string, unknown>>)[0]
+    assert.equal(Object.hasOwn(exportedItem, 'unit_cost_code'), false)
+    assert.equal(Object.hasOwn(exportedItem, 'unit_cost_amount'), false)
+    assert.equal(Object.hasOwn(exportedItem, 'line_total_amount'), false)
 
     const crossUserDetail = await request(`/purchases/${adminPurchaseData.id}`, {}, staffCookie)
     assert.equal(crossUserDetail.response.status, 404)
 
-    const allowCosts = await request(`/users/${staffId}`, {
+    const attemptedCostGrant = await request(`/users/${staffId}`, {
       method: 'PUT', body: JSON.stringify({ can_view_costs: true }),
     }, adminCookie)
-    assert.equal(allowCosts.response.status, 200)
+    assert.equal(attemptedCostGrant.response.status, 200)
     const refreshedProducts = await request(`/products/search?q=${unique}`, {}, staffCookie)
     assert.equal(refreshedProducts.response.status, 200)
-    assert.equal(Object.hasOwn((refreshedProducts.payload?.data as Array<Record<string, unknown>>)[0], 'numerical_value'), true)
+    assert.equal(Object.hasOwn((refreshedProducts.payload?.data as Array<Record<string, unknown>>)[0], 'numerical_value'), false)
+    assert.equal(Object.hasOwn((refreshedProducts.payload?.data as Array<Record<string, unknown>>)[0], 'unit_cost_code'), false)
     const visiblePurchase = await request('/purchases', {
       method: 'POST', body: JSON.stringify({ items: [{ product_id: productId, quantity: 1 }] }),
     }, staffCookie)
     assert.equal(visiblePurchase.response.status, 201)
-    assert.equal(((visiblePurchase.payload?.data) as Record<string, unknown>).total_amount, '20.50')
+    assert.equal(Object.hasOwn((visiblePurchase.payload?.data) as Record<string, unknown>, 'total_amount'), false)
 
     const revokedCosts = await request(`/users/${staffId}`, {
       method: 'PUT', body: JSON.stringify({ can_view_costs: false }),

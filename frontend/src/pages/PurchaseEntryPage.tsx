@@ -17,9 +17,10 @@ function newRow(): EntryRow {
 type SearchCellProps = {
   onSelect: (product: Product) => void
   inputRef: (element: HTMLInputElement | null) => void
+  canViewCosts: boolean
 }
 
-function SearchCell({ onSelect, inputRef }: SearchCellProps) {
+function SearchCell({ onSelect, inputRef, canViewCosts }: SearchCellProps) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Product[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
@@ -115,7 +116,7 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
           onClick={() => { setOpen(false); onSelect(product) }}
         >
           <span>{product.product_name}</span>
-          <span className="search-result-meta">{product.category_name} · {product.unit_cost_code}</span>
+          <span className="search-result-meta">{product.category_name} · {product.unit}{canViewCosts && product.unit_cost_code ? ` · ${product.unit_cost_code}` : ''}</span>
         </button>)}
         {loading && <p className="picker-status">Loading products…</p>}
         {!loading && searched && results.length === 0 && <p className="picker-status">No products found. Try a product name or code.</p>}
@@ -237,12 +238,12 @@ export function PurchaseEntryPage({ user }: { user: User }) {
                 />
                 <button className="quantity-stepper" type="button" aria-label="Increase quantity" disabled={Number(row.quantity) >= 2147483647} onClick={() => updateQuantity(row.id, String(Math.min(2147483647, Number(row.quantity || 0) + 1)))}>+</button>
               </div></td>
-              <td data-label="Box / piece">{row.product?.unit ?? ''}</td>
-              <td data-label="Product" className="purchase-product-cell">{row.product ? row.product.product_name : <SearchCell inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
+              <td data-label="Unit" className="purchase-unit-cell">{row.product?.unit ?? <span className="purchase-cell-placeholder">—</span>}</td>
+              <td data-label="Product" className="purchase-product-cell">{row.product ? <div className="purchase-selected-product"><strong>{row.product.product_name}</strong><button className="text-button" type="button" onClick={() => { setRows((current) => current.map((item) => item.id === row.id ? { ...item, product: null } : item)); requestAnimationFrame(() => searchRefs.current[row.id]?.focus()) }}>Change</button></div> : <SearchCell canViewCosts={canViewCosts} inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
               {canViewCosts && <td data-label="Unit cost"><div className="encoded-cost-cell"><strong>{row.product?.unit_cost_code ?? ''}</strong><span>{row.product ? formatMoney(row.product.numerical_value) : ''}</span></div></td>}
-              <td data-label="Selling price" className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
+              <td data-label="Selling price" className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : <span className="purchase-cell-placeholder">—</span>}</td>
               {canViewCosts && <td data-label="Total amount"><div className="encoded-cost-cell"><strong>{rowTotal ? encodeCostAmount(rowTotal) : ''}</strong><span>{rowTotal ? formatMoney(rowTotal) : ''}</span></div></td>}
-              <td data-label="" className="purchase-remove-cell"><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
+              <td data-label="" className="purchase-remove-cell"><button className="text-button" type="button" aria-label="Remove row" onClick={() => removeRow(row.id)}>Remove row</button></td>
             </tr>
           })}</tbody>
         </table>
