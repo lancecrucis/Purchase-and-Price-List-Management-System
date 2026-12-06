@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt'
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { ApiError, parseInput } from '../api/errors.js'
 import { pool } from '../db/pool.js'
