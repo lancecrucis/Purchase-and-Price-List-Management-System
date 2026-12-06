@@ -2,6 +2,8 @@ import 'dotenv/config'
 import connectPgSimple from 'connect-pg-simple'
 import cors from 'cors'
 import express from 'express'
+import { extname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import session from 'express-session'
 import helmetImport from 'helmet'
 import { ApiError, errorHandler, notFound } from './api/errors.js'
@@ -22,6 +24,7 @@ const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:5173')
   .map((origin) => origin.trim())
   .filter(Boolean)
 const PgStore = connectPgSimple(session)
+const frontendDistPath = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
 
 const helmet = helmetImport as unknown as (options?: Record<string, unknown>) => express.RequestHandler
 
@@ -93,6 +96,25 @@ app.use('/api', costCodesRouter)
 app.use('/api', productsRouter)
 app.use('/api', purchasesRouter)
 app.use('/api', usersRouter)
+
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(frontendDistPath))
+  app.use((request, response, next) => {
+    if (
+      request.method !== 'GET' ||
+      request.path === '/api' ||
+      request.path.startsWith('/api/') ||
+      extname(request.path)
+    ) {
+      next()
+      return
+    }
+
+    response.sendFile(join(frontendDistPath, 'index.html'), (error) => {
+      if (error) next(error)
+    })
+  })
+}
 
 app.use(notFound)
 app.use(errorHandler)
