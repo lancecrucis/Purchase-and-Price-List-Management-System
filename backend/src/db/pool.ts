@@ -9,7 +9,7 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 10,
+  max: process.env.VERCEL === '1' ? 2 : 10,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 5_000,
 })

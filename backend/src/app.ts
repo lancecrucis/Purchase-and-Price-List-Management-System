@@ -4,9 +4,8 @@ import cors from 'cors'
 import express from 'express'
 import session from 'express-session'
 import helmet from 'helmet'
-import { ApiError } from './api/errors.js'
+import { ApiError, errorHandler, notFound } from './api/errors.js'
 import { z } from 'zod'
-import { errorHandler, notFound } from './api/errors.js'
 import { requireAuth } from './auth/middleware.js'
 import authRouter from './auth/router.js'
 import categoriesRouter from './catalog/categories-router.js'
@@ -22,6 +21,7 @@ const allowedOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:5173'
 const PgStore = connectPgSimple(session)
 
 export const app = express()
+app.disable('x-powered-by')
 
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
 
