@@ -21,12 +21,12 @@ This app has a React frontend and an Express/PostgreSQL API. Use a fresh product
 
 ## Hosting handoff (Vercel + Neon)
 
-The app deploys as a **single Vercel project**: the React frontend is served as static files and the Express API runs as a serverless function under `/api` on the same origin. Sessions therefore use `SameSite=Lax` cookies — no CORS, no `VITE_API_BASE_URL`, and no `COOKIE_CROSS_SITE`.
+The app deploys as a **single Vercel project with two services**: `frontend` (Vite/React static files) and `backend` (Express). Top-level rewrites in the root `vercel.json` expose `frontend` on `/*` and `backend` only on `/api/*`, both on the same origin. Sessions therefore use `SameSite=Lax` cookies — no CORS, no `VITE_API_BASE_URL`, and no `COOKIE_CROSS_SITE`. There are no service bindings: the browser calls the public `/api/*` path directly.
 
 1. Create a **new, empty production database** (for example a Neon project) owned by the client or her business. Never use the local development database for the hosted site. Use the database's **pooled** connection string for serverless hosting.
 2. Push this repository to GitHub. Do not commit `.env` files, passwords, or database URLs.
 3. Point `DATABASE_URL` at the new database and run `npm run db:migrate`, then `npm run db:seed` once to create the client's admin account. Do not run the demo-data seed command.
-4. In Vercel, import this repository as one project. Leave **Root Directory** at the repository root (not `backend` or `frontend`). The root `vercel.json` builds `frontend/dist` and rewrites `/api/*` to the Express function entry at `api/index.ts`.
+4. In Vercel, import this repository as one project. Leave **Root Directory** at the repository root (not `backend` or `frontend`). The root `vercel.json` defines the `backend` and `frontend` services and routes `/api/*` → backend, everything else → frontend.
 5. Set these private environment variables on the Vercel project (Production and Preview), then redeploy:
    - `NODE_ENV=production`
    - `DATABASE_URL` — the pooled production database URL
