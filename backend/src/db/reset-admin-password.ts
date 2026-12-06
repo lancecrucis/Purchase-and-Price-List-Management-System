@@ -5,14 +5,14 @@ import { pool } from './pool.js'
 
 const resetEnv = z.object({
   ADMIN_USERNAME: z.string().trim().min(1).max(80),
-  ADMIN_PASSWORD: z.string().min(12).max(200),
+  ADMIN_PASSWORD: z.string().min(6).max(200),
 })
 
 async function resetAdminPassword() {
   const env = resetEnv.parse(process.env)
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 12)
   const result = await pool.query(
-    `UPDATE users SET password_hash = $1
+    `UPDATE users SET password_hash = $1, must_change_password = true
      WHERE username = $2 AND role = 'admin' AND is_active = true`,
     [passwordHash, env.ADMIN_USERNAME],
   )

@@ -4,6 +4,7 @@ import cors from 'cors'
 import express from 'express'
 import session from 'express-session'
 import helmet from 'helmet'
+import { ApiError } from './api/errors.js'
 import { z } from 'zod'
 import { errorHandler, notFound } from './api/errors.js'
 import { requireAuth } from './auth/middleware.js'
@@ -42,7 +43,14 @@ app.use(session({
 }))
 
 app.use('/api/auth', authRouter)
-app.use('/api', requireAuth)
+app.use('/api', requireAuth, (request, _response, next) => {
+  const allowedDuringPasswordChange = request.path === '/auth/change-password' || request.path === '/auth/logout' || request.path === '/auth/session'
+  if (request.user?.must_change_password && !allowedDuringPasswordChange) {
+    next(new ApiError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change your password to continue.'))
+    return
+  }
+  next()
+})
 app.use('/api', dashboardRouter)
 app.use('/api', categoriesRouter)
 app.use('/api', costCodesRouter)

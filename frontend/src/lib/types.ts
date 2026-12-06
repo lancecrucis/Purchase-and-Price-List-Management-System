@@ -6,6 +6,7 @@ export type User = {
   full_name: string
   role: Role
   can_view_costs: boolean
+  must_change_password: boolean
 }
 
 export type PageResult<T> = {

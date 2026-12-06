@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FirstLoginPasswordDialog } from './components/FirstLoginPasswordDialog'
 import { api, post } from './lib/api'
 import type { User } from './lib/types'
 import { DashboardPage } from './pages/DashboardPage'
@@ -79,6 +80,7 @@ export default function App() {
 
   if (isCheckingSession) return <div className="session-screen" />
   if (!user) return <LoginPage onLogin={login} theme={theme} />
+  if (user.must_change_password) return <><div className="session-screen" /><FirstLoginPasswordDialog onChanged={setUser} /></>
 
   const navigation = user.role === 'admin' ? [...baseNavigation, 'Users' as const] : baseNavigation
 

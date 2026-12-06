@@ -11,7 +11,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
   }
 
   const result = await pool.query(
-    `SELECT id, username, full_name, role, can_view_costs, is_active
+    `SELECT id, username, full_name, role, can_view_costs, is_active, must_change_password
      FROM users WHERE id = $1`,
     [sessionUser.id],
   )
@@ -30,6 +30,7 @@ export const requireAuth: RequestHandler = async (request, response, next) => {
     full_name: account.full_name,
     role: account.role,
     can_view_costs: canViewCosts(account),
+    must_change_password: account.must_change_password,
   }
   request.session.user = request.user
   next()

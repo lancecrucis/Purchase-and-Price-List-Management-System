@@ -33,7 +33,7 @@ router.get('/users', async (request, response) => {
   const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'lower(full_name)'
   const orderDirection = query.sort_direction === 'desc' ? 'DESC' : 'ASC'
   const result = await pool.query(
-    `SELECT id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at,
+    `SELECT id, username, full_name, email, phone_number, role, false AS can_view_costs, false AS must_change_password, is_active, created_at,
             count(*) OVER()::int AS total
      FROM users
      WHERE role = 'staff' AND ($1 = '' OR username ILIKE $2 OR full_name ILIKE $2 OR email ILIKE $2 OR phone_number ILIKE $2)
@@ -54,7 +54,7 @@ router.post('/users', async (request, response) => {
   const result = await pool.query(
     `INSERT INTO users (username, password_hash, full_name, email, phone_number, role, can_view_costs)
      VALUES ($1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), 'staff', false)
-     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at`,
+     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, false AS must_change_password, is_active, created_at`,
     [input.username, hash, input.full_name, input.email ?? '', input.phone_number ?? ''],
   )
   response.status(201).json({ data: result.rows[0] })
@@ -82,7 +82,7 @@ router.put('/users/:id', async (request, response) => {
   const result = await pool.query(
     `UPDATE users SET ${assignments.join(', ')}
      WHERE id = $${values.length} AND role = 'staff'
-     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, is_active, created_at`,
+     RETURNING id, username, full_name, email, phone_number, role, false AS can_view_costs, false AS must_change_password, is_active, created_at`,
     values,
   )
   if (!result.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Not found.')

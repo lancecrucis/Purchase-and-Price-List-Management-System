@@ -9,6 +9,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed-admin.ts",
     "db:reset-admin-password": "tsx src/db/reset-admin-password.ts",
+    "db:prepare-handoff": "tsx src/db/prepare-handoff.ts",
     "db:seed-realistic": "tsx src/db/seed-realistic.ts --reset",
     "test": "tsx --test src/tests/*.test.ts"
   },
