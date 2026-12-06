@@ -1,40 +1,19 @@
-import express from 'express'
-import type { Express, Request, Response } from 'express'
+import type { Request, Response } from 'express'
 
-type AppModule = { app: Express }
-
-let cached: Promise<Express> | null = null
-
-function loadApp(): Promise<Express> {
-  if (!cached) {
-    cached = import('./app.js')
-      .then((module: AppModule) => module.app)
-      .catch((error: unknown) => {
-        cached = null
-        throw error
-      })
-  }
-  return cached
-}
-
-function message(error: unknown): string {
-  if (error instanceof Error) return `${error.name}: ${error.message}`
-  return String(error)
-}
-
-const boot = express()
-
-boot.use((request: Request, response: Response) => {
-  void loadApp().then(
-    (app) => app(request, response),
-    (error: unknown) => {
-      const text = message(error)
-      console.error('BACKEND_BOOT_FAILED', text)
-      response.status(500).json({
-        error: { code: 'BOOT_FAIL', message: text },
-      })
+export default function probe(request: Request, response: Response): void {
+  void request
+  const secret = process.env.SESSION_SECRET
+  response.status(200).json({
+    ok: true,
+    env: {
+      hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+      databaseHost: (process.env.DATABASE_URL ?? '').split('@')[1]?.split('/')[0] ?? null,
+      hasSessionSecret: Boolean(secret),
+      sessionSecretLength: secret?.length ?? 0,
+      nodeEnv: process.env.NODE_ENV ?? null,
+      webOrigin: process.env.WEB_ORIGIN ?? null,
+      vercel: process.env.VERCEL ?? null,
+      adminUsername: process.env.ADMIN_USERNAME ?? null,
     },
-  )
-})
-
-export default boot
+  })
+}
