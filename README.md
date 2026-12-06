@@ -21,18 +21,17 @@ This app has a React frontend and an Express/PostgreSQL API. Use a fresh product
 
 ## Hosting handoff (Vercel + Neon)
 
-The app deploys as a **single Vercel project with two services**: `frontend` (Vite/React static files) and `backend` (Express). Top-level rewrites in the root `vercel.json` expose `frontend` on `/*` and `backend` only on `/api/*`, both on the same origin. Sessions therefore use `SameSite=Lax` cookies — no CORS, no `VITE_API_BASE_URL`, and no `COOKIE_CROSS_SITE`. There are no service bindings: the browser calls the public `/api/*` path directly.
+The app deploys as **two Vercel projects** from one repository: `backend` (Express API) and `frontend` (Vite/React). Set each project's **Root Directory** to `backend` and `frontend` respectively. Because they use different hostnames, set `COOKIE_CROSS_SITE=true` on the backend so the browser accepts the session cookie, set `WEB_ORIGIN` to the exact frontend URL, and set `VITE_API_BASE_URL` on the frontend to the backend URL. Browsers may block cross-site cookies depending on privacy settings; a custom domain with both on the same site is more reliable.
 
 1. Create a **new, empty production database** (for example a Neon project) owned by the client or her business. Never use the local development database for the hosted site. Use the database's **pooled** connection string for serverless hosting.
 2. Push this repository to GitHub. Do not commit `.env` files, passwords, or database URLs.
 3. Point `DATABASE_URL` at the new database and run `npm run db:migrate`, then `npm run db:seed` once to create the client's admin account. Do not run the demo-data seed command.
-4. In Vercel, import this repository as one project. Leave **Root Directory** at the repository root (not `backend` or `frontend`). The root `vercel.json` defines the `backend` and `frontend` services and routes `/api/*` → backend, everything else → frontend.
-5. Set these private environment variables on the Vercel project (Production and Preview), then redeploy:
-   - `NODE_ENV=production`
-   - `DATABASE_URL` — the pooled production database URL
-   - `SESSION_SECRET` — a random value of at least 32 characters
-   - `WEB_ORIGIN` — the exact deployed frontend origin (`https://<project>.vercel.app`)
-   - `ADMIN_USERNAME`, `ADMIN_FULL_NAME`, `ADMIN_PASSWORD` — used by `db:seed` / password reset
+4. In Vercel, import this repository **twice** as two projects:
+   - **Backend project:** Root Directory = `backend`. The `backend/vercel.json` sets the Express framework and entrypoint `src/index.ts`.
+   - **Frontend project:** Root Directory = `frontend`. Vite is auto-detected; builds with `npm run build` to `dist`.
+5. Set private environment variables (Production + Preview), then redeploy both projects:
+   - **Backend:** `NODE_ENV=production`, `DATABASE_URL` (pooled), `SESSION_SECRET` (32+ chars), `WEB_ORIGIN` (exact frontend URL, `https://…`), `COOKIE_CROSS_SITE=true`, `ADMIN_USERNAME`, `ADMIN_FULL_NAME`, `ADMIN_PASSWORD`.
+   - **Frontend:** `VITE_API_BASE_URL` (backend project URL, `https://…`, no trailing slash).
 6. Test the deployed login, password change, product entry, purchase entry, and staff cost restrictions. Give the client the site address and temporary admin credentials privately. Keep a database backup and confirm you can restore it.
 
 The app has no email recovery or self-service password reset. If the client loses the admin password, an owner/operator with private access to the API environment can set a new `ADMIN_PASSWORD` there and run `npm run db:reset-admin-password` against the same database. This forces a password change the next time the admin signs in. Send the temporary password privately and remove it from the host environment or replace it with a fresh random value after use. Hosting account recovery codes should be stored by the client in a password manager; they are not an alternate app password.
