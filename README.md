@@ -19,16 +19,21 @@ This app has a React frontend and an Express/PostgreSQL API. Use a fresh product
 
 `db:seed` creates or updates the configured admin account and password and requires a password change at first sign-in. Keep the temporary password in a password manager and share it with the client privately. She must choose a new password before using the system. She can then create separate staff accounts; staff accounts cannot view cost amounts or encoded cost codes.
 
-## Hosting handoff
+## Hosting handoff (Vercel + Neon)
 
-1. Create a **new, empty production database** owned by the client or her business. Never use the local development database for the hosted site.
+The app deploys as a **single Vercel project**: the React frontend is served as static files and the Express API runs as a serverless function under `/api` on the same origin. Sessions therefore use `SameSite=Lax` cookies — no CORS, no `VITE_API_BASE_URL`, and no `COOKIE_CROSS_SITE`.
+
+1. Create a **new, empty production database** (for example a Neon project) owned by the client or her business. Never use the local development database for the hosted site. Use the database's **pooled** connection string for serverless hosting.
 2. Push this repository to GitHub. Do not commit `.env` files, passwords, or database URLs.
-3. In Vercel, import the `backend` directory as one project and the `frontend` directory as a second project. For the backend, set `NODE_ENV=production`, `DATABASE_URL`, `SESSION_SECRET`, `WEB_ORIGIN` (the frontend project's exact URL), `ADMIN_USERNAME`, `ADMIN_FULL_NAME`, `ADMIN_PASSWORD`, and `COOKIE_CROSS_SITE=true`. For the frontend, set `VITE_API_BASE_URL` to the backend project's URL. Add secrets only in Vercel's private environment settings. The backend has its own `vercel.json` with its production build command and an Express function entry at `backend/src/index.ts`.
-4. Use Vercel's project Root Directory setting for each (`backend` and `frontend`). The frontend builds with `npm run build`; the backend builds with `npm run build` and starts with `npm start`. Keep the backend's `/api` path; the frontend adds `/api` to the configured backend URL.
-5. Run `npm run db:migrate` against the new database, then `npm run db:seed` once to create the client's admin account. Do not run the demo-data seed command.
+3. Point `DATABASE_URL` at the new database and run `npm run db:migrate`, then `npm run db:seed` once to create the client's admin account. Do not run the demo-data seed command.
+4. In Vercel, import this repository as one project. Leave **Root Directory** at the repository root (not `backend` or `frontend`). The root `vercel.json` builds `frontend/dist` and rewrites `/api/*` to the Express function entry at `api/index.ts`.
+5. Set these private environment variables on the Vercel project (Production and Preview), then redeploy:
+   - `NODE_ENV=production`
+   - `DATABASE_URL` — the pooled production database URL
+   - `SESSION_SECRET` — a random value of at least 32 characters
+   - `WEB_ORIGIN` — the exact deployed frontend origin (`https://<project>.vercel.app`)
+   - `ADMIN_USERNAME`, `ADMIN_FULL_NAME`, `ADMIN_PASSWORD` — used by `db:seed` / password reset
 6. Test the deployed login, password change, product entry, purchase entry, and staff cost restrictions. Give the client the site address and temporary admin credentials privately. Keep a database backup and confirm you can restore it.
-
-Because the frontend and API use different Vercel hostnames in this setup, the API must allow the frontend's exact origin and set `COOKIE_CROSS_SITE=true` so the browser accepts the session cookie. Browsers may block cross-site cookies depending on their privacy settings. A custom domain with the frontend and API routed under the same site is a more reliable production setup.
 
 The app has no email recovery or self-service password reset. If the client loses the admin password, an owner/operator with private access to the API environment can set a new `ADMIN_PASSWORD` there and run `npm run db:reset-admin-password` against the same database. This forces a password change the next time the admin signs in. Send the temporary password privately and remove it from the host environment or replace it with a fresh random value after use. Hosting account recovery codes should be stored by the client in a password manager; they are not an alternate app password.
 
