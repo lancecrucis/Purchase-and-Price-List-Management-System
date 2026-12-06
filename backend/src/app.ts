@@ -33,6 +33,37 @@ if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
 app.use(helmet())
 app.use(cors({ origin: allowedOrigins, credentials: true }))
 app.use(express.json({ limit: '100kb' }))
+
+app.get('/api/health', async (_request, response) => {
+  try {
+    await pool.query('SELECT 1')
+    const migrationTable = await pool.query("SELECT to_regclass('public.schema_migrations') AS table_name")
+    if (!migrationTable.rows[0]?.table_name) {
+      response.status(503).json({ status: 'not_ready', reason: 'database_migrations_required' })
+      return
+    }
+
+    const latestMigration = await pool.query(
+      "SELECT 1 FROM schema_migrations WHERE version = '006_admin_first_login_password'",
+    )
+    if (!latestMigration.rowCount) {
+      response.status(503).json({ status: 'not_ready', reason: 'database_migrations_required' })
+      return
+    }
+
+    response.json({ status: 'ok', database: 'connected', schema: 'ready' })
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : undefined
+    console.error('[api/health] database readiness check failed', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      ...(code ? { code } : {}),
+    })
+    response.status(503).json({ status: 'not_ready', reason: 'database_connection_failed' })
+  }
+})
+
 app.use(session({
   name: 'purchase.sid',
   store: new PgStore({ pool, createTableIfMissing: true }),
