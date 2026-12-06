@@ -17,7 +17,10 @@ import purchasesRouter from './purchases/router.js'
 import usersRouter from './users/router.js'
 
 const sessionSecret = z.string().min(32).parse(process.env.SESSION_SECRET)
-const allowedOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:5173'
+const allowedOrigins = (process.env.WEB_ORIGIN ?? 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
 const PgStore = connectPgSimple(session)
 
 export const app = express()
@@ -26,7 +29,7 @@ app.disable('x-powered-by')
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1)
 
 app.use(helmet())
-app.use(cors({ origin: allowedOrigin, credentials: true }))
+app.use(cors({ origin: allowedOrigins, credentials: true }))
 app.use(express.json({ limit: '100kb' }))
 app.use(session({
   name: 'purchase.sid',
@@ -37,7 +40,7 @@ app.use(session({
   cookie: {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: process.env.COOKIE_CROSS_SITE === 'true' ? 'none' : 'lax',
     maxAge: 8 * 60 * 60 * 1000,
   },
 }))
