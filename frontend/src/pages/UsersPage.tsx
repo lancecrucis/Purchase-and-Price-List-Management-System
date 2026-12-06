@@ -82,7 +82,7 @@ export function UsersPage() {
       if (saveError instanceof ApiError && saveError.code === 'CONFLICT') {
         setError('That username is already in use. Choose another username.')
       } else if (saveError instanceof ApiError && saveError.code === 'INVALID_INPUT') {
-        setError('Check the fields. Passwords must be at least 12 characters.')
+        setError('Check the fields. Passwords must be at least 6 characters.')
       } else if (saveError instanceof TypeError) {
         setError('Could not connect to the server. Check your connection and try again.')
       } else {
@@ -130,7 +130,7 @@ export function UsersPage() {
           <label>Username<input required maxLength={80} autoComplete="username" autoCapitalize="none" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label>
           <label>Email (optional)<input type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
           <label>Phone number (optional)<input type="tel" maxLength={40} autoComplete="tel" value={form.phone_number} onChange={(event) => setForm({ ...form, phone_number: event.target.value })} /></label>
-          <label>{editing ? 'New password (optional)' : 'Password'}<div className="login-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={12} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div><span className="form-hint">Use at least 12 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
+          <label>{editing ? 'New password (optional)' : 'Password'}<div className="login-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={6} maxLength={200} value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? 'Hide' : 'Show'}</button></div><span className="form-hint">Use at least 6 characters{editing ? '; leave blank to keep the current password.' : '.'}</span></label>
           <label className="checkbox-label"><input type="checkbox" checked={form.can_view_costs} onChange={(event) => setForm({ ...form, can_view_costs: event.target.checked})} />Can view costs</label>
         </div>
         <div className="button-row"><button className="primary-button" disabled={pending} type="submit">Save</button><button className="secondary-button" type="button" onClick={() => { setShowForm(false); setEditing(null); setShowPassword(false) }}>Cancel</button></div>

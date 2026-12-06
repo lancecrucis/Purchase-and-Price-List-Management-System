@@ -49,7 +49,7 @@ function TopProducts({ products }: { products: DashboardData['top_products'] }) 
   const visibleProducts = productsByPeriod[period] ?? []
 
   return <article className="dashboard-panel dashboard-products-panel">
-    <div className="dashboard-panel-heading"><div><p className="analytics-eyebrow">BEST MOVERS</p><h2>Top products</h2><p className="dashboard-panel-note">By units purchased</p></div>
+    <div className="dashboard-panel-heading"><div><h2>Top products</h2><p className="dashboard-panel-note">By units purchased</p></div>
       <label className="top-products-period"><span>Period</span><select value={period} onChange={(event) => void changePeriod(event.target.value as ProductPeriod)} aria-label="Top products period">{productPeriods.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     </div>
     {loading ? <p className="dashboard-empty" role="status">Loading products…</p> : error ? <p className="dashboard-empty" role="alert">{error}</p> : visibleProducts.length ? <ol className="top-products-list">{visibleProducts.map((product, index) => <li className="top-product" key={product.product_id}>

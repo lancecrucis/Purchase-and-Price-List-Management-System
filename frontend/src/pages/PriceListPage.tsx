@@ -234,7 +234,7 @@ export function PriceListPage({ user }: { user: User }) {
 
       <label className="search-field">
         <span className="visually-hidden">Search</span>
-        <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search" />
+        <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder={tab === 'Products' ? 'Search name, code, category, unit or price' : 'Search'} />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
 

@@ -31,6 +31,10 @@ async function ensureCostCodeId(value: string) {
 
 router.get('/products/search', async (request, response) => {
   const { q } = parseInput(searchSchema, request.query)
+  const amountQuery = q.replace(/[₱,\s]/g, '') || '__no_amount__'
+  const canViewCosts = request.user!.can_view_costs
+  const amountMatch = canViewCosts ? ' OR cc.numerical_value::text ILIKE $4' : ''
+  const searchValues: string[] = [`%${q}%`, `${q}%`, q, `%${amountQuery}%`]
   const result = await pool.query(
     `SELECT p.id, p.product_name, p.category_id, c.name AS category_name, p.unit,
             p.unit_cost_code_id, cc.code AS unit_cost_code, p.selling_price::text AS selling_price,
@@ -38,10 +42,13 @@ router.get('/products/search', async (request, response) => {
      FROM products p
      JOIN categories c ON c.id = p.category_id
      JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id
-     WHERE p.is_active = true AND (p.product_name ILIKE $1 OR cc.code ILIKE $1)
-     ORDER BY (p.product_name ILIKE $2 OR cc.code ILIKE $2) DESC, similarity(p.product_name, $3) DESC, lower(p.product_name)
+     WHERE p.is_active = true AND (
+       p.product_name ILIKE $1 OR cc.code ILIKE $1 OR c.name ILIKE $1 OR p.unit ILIKE $1 OR p.selling_price::text ILIKE $4${amountMatch}
+     )
+     ORDER BY (p.product_name ILIKE $2 OR cc.code ILIKE $2 OR c.name ILIKE $2 OR p.unit ILIKE $2) DESC,
+              similarity(p.product_name, $3) DESC, lower(p.product_name)
      LIMIT 20`,
-    [`%${q}%`, `${q}%`, q],
+    searchValues,
   )
   response.json({ data: result.rows })
 })
@@ -56,7 +63,15 @@ router.get('/products', async (request, response) => {
 
   if (query.search) {
     values.push(`%${query.search}%`)
-    conditions.push(`(p.product_name ILIKE $${values.length} OR cc.code ILIKE $${values.length})`)
+    const textPattern = `$${values.length}`
+    const amountQuery = query.search.replace(/[₱,\s]/g, '') || '__no_amount__'
+    values.push(`%${amountQuery}%`)
+    const amountPattern = `$${values.length}`
+    const numericCostMatch = request.user!.can_view_costs ? ` OR cc.numerical_value::text ILIKE ${amountPattern}` : ''
+    conditions.push(`(
+      p.product_name ILIKE ${textPattern} OR cc.code ILIKE ${textPattern} OR c.name ILIKE ${textPattern}
+      OR p.unit ILIKE ${textPattern} OR p.selling_price::text ILIKE ${amountPattern}${numericCostMatch}
+    )`)
   }
   if (query.category_id) {
     values.push(query.category_id)
@@ -67,7 +82,7 @@ router.get('/products', async (request, response) => {
   const sortColumns: Record<string, string> = { product: 'lower(p.product_name)', category: 'lower(c.name)', unit: 'lower(p.unit)', code: 'lower(cc.code)', selling_price: 'p.selling_price', unit_cost: 'cc.numerical_value' }
   const orderColumn = sortColumns[query.sort_by ?? ''] ?? 'lower(p.product_name)'
   const orderDirection = query.sort_direction === 'desc' ? 'DESC' : 'ASC'
-  const count = await pool.query(`SELECT count(*)::int AS total FROM products p JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id WHERE ${where}`, values)
+  const count = await pool.query(`SELECT count(*)::int AS total FROM products p JOIN categories c ON c.id = p.category_id JOIN unit_cost_codes cc ON cc.id = p.unit_cost_code_id WHERE ${where}`, values)
   values.push(query.page_size, offset)
   const result = await pool.query(
     `SELECT p.id, p.product_name, p.category_id, c.name AS category_name, p.unit,

@@ -161,6 +161,48 @@ router.get('/purchases', async (request, response) => {
   ))
 })
 
+router.get('/purchases/export-items', async (request, response) => {
+  const query = parseInput(recordsQuerySchema, request.query)
+  if (query.date_from && query.date_to && query.date_from > query.date_to) throw new ApiError(400, 'INVALID_INPUT', 'Invalid request.')
+  const values: unknown[] = []
+  const conditions: string[] = []
+  if (request.user!.role === 'staff') {
+    values.push(request.user!.id)
+    conditions.push(`p.staff_id = $${values.length}`)
+  } else if (query.staff_id) {
+    values.push(query.staff_id)
+    conditions.push(`p.staff_id = $${values.length}`)
+  }
+  if (query.date_from) {
+    values.push(query.date_from)
+    conditions.push(`p.created_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Asia/Manila')`)
+  }
+  if (query.date_to) {
+    values.push(query.date_to)
+    conditions.push(`p.created_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Manila')`)
+  }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const count = await pool.query(`SELECT count(*)::int AS total FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id ${where}`, values)
+  const pageValues = [...values, query.page_size, (query.page - 1) * query.page_size]
+  const costFields = request.user!.can_view_costs
+    ? ', pi.numerical_unit_cost_snapshot::text AS unit_cost_amount, pi.total_amount::text AS line_total_amount'
+    : ''
+  const items = await pool.query(
+    `SELECT p.reference_number, p.created_at, u.full_name AS staff_name,
+            pi.quantity, pi.unit_snapshot AS unit, pi.product_name_snapshot AS product_name,
+            pi.unit_cost_code_snapshot AS unit_cost_code,
+            pi.selling_price_snapshot::text AS selling_price${costFields}
+     FROM purchase_items pi
+     JOIN purchases p ON p.id = pi.purchase_id
+     JOIN users u ON u.id = p.staff_id
+     ${where}
+     ORDER BY p.created_at DESC, p.id DESC, pi.id
+     LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}`,
+    pageValues,
+  )
+  response.json(withPage(items.rows, query.page, query.page_size, count.rows[0].total))
+})
+
 router.get('/purchases/:id', async (request, response) => {
   const id = parseInput(idSchema, request.params.id)
   const values: unknown[] = [id]

@@ -100,7 +100,7 @@ function SearchCell({ onSelect, inputRef }: SearchCellProps) {
         onBlur={() => setOpen(false)}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={keyDown}
-        placeholder="Choose or search a product"
+        placeholder="Search name, code, category, unit or price"
       />
       {open && <div className="product-picker" onMouseDown={(event) => event.preventDefault()}>
         <div className="product-picker-heading">{query.trim() ? `${total} matching products` : 'Browse all products'}<span>{results.length} shown</span></div>
@@ -207,9 +207,9 @@ export function PurchaseEntryPage({ user }: { user: User }) {
       <div className="table-frame purchase-entry-frame">
         <table className="purchase-entry-table">
           <thead><tr>
-            <th>QTY</th><th>UNIT</th><th>PRODUCT</th><th>PRODUCT CODE</th>
+            <th>QTY</th><th>BOX/PC</th><th>PRODUCTS</th>
             {canViewCosts && <th>UNIT COST</th>}
-            <th>SELLING PRICE</th>{canViewCosts && <><th>LETTER TOTAL</th><th>NUMBER TOTAL</th></>}<th></th>
+            <th>SELLING PRICE</th>{canViewCosts && <th>TOTAL AMOUNT</th>}<th></th>
           </tr></thead>
           <tbody>{rows.map((row) => {
             const rowTotal = row.product && Number(row.quantity)
@@ -237,24 +237,25 @@ export function PurchaseEntryPage({ user }: { user: User }) {
                 />
                 <button className="quantity-stepper" type="button" aria-label="Increase quantity" disabled={Number(row.quantity) >= 2147483647} onClick={() => updateQuantity(row.id, String(Math.min(2147483647, Number(row.quantity || 0) + 1)))}>+</button>
               </div></td>
-              <td data-label="Unit">{row.product?.unit ?? ''}</td>
+              <td data-label="Box / piece">{row.product?.unit ?? ''}</td>
               <td data-label="Product" className="purchase-product-cell">{row.product ? row.product.product_name : <SearchCell inputRef={(element) => { searchRefs.current[row.id] = element }} onSelect={(product) => selectProduct(row.id, product)} />}</td>
-              <td data-label="Product code">{row.product?.unit_cost_code ?? ''}</td>
-              {canViewCosts && <td data-label="Unit cost" className="numeric-cell">{row.product ? formatMoney(row.product.numerical_value) : ''}</td>}
+              {canViewCosts && <td data-label="Unit cost"><div className="encoded-cost-cell"><strong>{row.product?.unit_cost_code ?? ''}</strong><span>{row.product ? formatMoney(row.product.numerical_value) : ''}</span></div></td>}
               <td data-label="Selling price" className="numeric-cell">{row.product ? formatMoney(row.product.selling_price) : ''}</td>
-              {canViewCosts && <><td data-label="Letter total">{rowTotal ? encodeCostAmount(rowTotal) : ''}</td><td data-label="Number total" className="numeric-cell">{rowTotal ? formatMoney(rowTotal) : ''}</td></>}
+              {canViewCosts && <td data-label="Total amount"><div className="encoded-cost-cell"><strong>{rowTotal ? encodeCostAmount(rowTotal) : ''}</strong><span>{rowTotal ? formatMoney(rowTotal) : ''}</span></div></td>}
               <td data-label="" className="purchase-remove-cell"><button className="text-button" type="button" aria-label="Remove product" onClick={() => removeRow(row.id)}>Remove</button></td>
             </tr>
           })}</tbody>
         </table>
       </div>
 
-      <p className="form-hint">Search by product name or code. Select a product, enter its quantity, then use “Add row” for another item.</p>
+      <p className="form-hint">Search by name, code, category, unit or price. Select a product, enter its quantity, then use “Add row” for another item.</p>
 
       <div className="purchase-entry-footer">
         <button className="secondary-button" type="button" onClick={addRow}>Add row</button>
-        {canViewCosts && <div className="grand-total"><span>Grand total · {encodeCostAmount(centsToDecimal(totalCents))}</span><strong>{formatMoney(centsToDecimal(totalCents))}</strong></div>}
-        <button className="primary-button" type="button" disabled={pending || !rows.some((row) => row.product && Number(row.quantity) > 0)} onClick={() => void savePurchase()}>{pending ? 'Saving' : 'Save purchase'}</button>
+        <div className="purchase-entry-actions">
+          {canViewCosts && <div className="grand-total"><span>Grand total</span><strong>{formatMoney(centsToDecimal(totalCents))}</strong></div>}
+          <button className="primary-button" type="button" disabled={pending || !rows.some((row) => row.product && Number(row.quantity) > 0)} onClick={() => void savePurchase()}>{pending ? 'Saving' : 'Save purchase'}</button>
+        </div>
       </div>
     </div>
   )

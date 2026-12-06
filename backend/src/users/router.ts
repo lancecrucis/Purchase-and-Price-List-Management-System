@@ -12,7 +12,7 @@ const createUserSchema = z.object({
   full_name: z.string().trim().min(1).max(120),
   email: z.union([z.string().trim().email().max(254), z.literal('')]).optional(),
   phone_number: z.string().trim().max(40).optional(),
-  password: z.string().min(12).max(200),
+  password: z.string().min(6).max(200),
   can_view_costs: z.boolean().default(false),
 })
 const updateUserSchema = z.object({
@@ -20,7 +20,7 @@ const updateUserSchema = z.object({
   full_name: z.string().trim().min(1).max(120).optional(),
   email: z.union([z.string().trim().email().max(254), z.literal('')]).nullable().optional(),
   phone_number: z.string().trim().max(40).nullable().optional(),
-  password: z.string().min(12).max(200).optional(),
+  password: z.string().min(6).max(200).optional(),
   can_view_costs: z.boolean().optional(),
   is_active: z.boolean().optional(),
 })
