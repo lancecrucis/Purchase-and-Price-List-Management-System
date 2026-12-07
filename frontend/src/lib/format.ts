@@ -14,6 +14,10 @@ export function centsToDecimal(value: bigint) {
   return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`
 }
 
+export function sellingLineTotal(sellingPrice: string, quantity: number) {
+  return centsToDecimal(toCents(sellingPrice) * BigInt(quantity))
+}
+
 export function formatManilaDate(value: string) {
   return new Intl.DateTimeFormat('en-PH', {
     timeZone: 'Asia/Manila',

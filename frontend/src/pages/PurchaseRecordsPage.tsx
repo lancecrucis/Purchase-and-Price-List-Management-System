@@ -4,7 +4,7 @@ import { SortSelect } from '../components/SortSelect'
 import { api } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import { downloadAllPagesXlsx } from '../lib/xlsx'
-import { formatManilaDate, formatMoney } from '../lib/format'
+import { formatManilaDate, formatMoney, sellingLineTotal } from '../lib/format'
 import { encodeCostAmount } from '../lib/cost-code'
 import type { PageResult, PurchaseDetail, PurchaseSummary, StaffUser, User } from '../lib/types'
 
@@ -98,8 +98,12 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       ...(user.can_view_costs ? [
         { label: 'Encoded line total', width: 18, value: (row: PurchaseExportItem) => encodeCostAmount(row.line_total_amount) },
         { label: 'Numeric line total', width: 17, value: (row: PurchaseExportItem) => Number(row.line_total_amount ?? 0), numberFormat: '₱#,##0.00' },
-      ] : []),
-    ], user.can_view_costs ? { columnLabel: 'Numeric line total', value: (row) => row.line_total_amount } : undefined)
+      ] : [
+        { label: 'Selling line total', width: 18, value: (row: PurchaseExportItem) => Number(sellingLineTotal(row.selling_price, row.quantity)), numberFormat: '₱#,##0.00' },
+      ]),
+    ], user.can_view_costs
+      ? { columnLabel: 'Numeric line total', value: (row) => row.line_total_amount }
+      : { columnLabel: 'Selling line total', value: (row) => sellingLineTotal(row.selling_price, row.quantity) })
   }
 
   async function toggleDetails(id: string) {
