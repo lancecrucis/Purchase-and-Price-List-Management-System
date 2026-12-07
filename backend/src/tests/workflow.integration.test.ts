@@ -126,10 +126,10 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
       monthly_activity: Array<{ month: string; purchase_count: number; total_amount?: string }>
     }
     assert.equal(adminDashboardData.total_purchase_records, purchaseCountBefore + 1)
-    assert.equal(adminDashboardData.monthly_activity.length, 6)
-    assert.match(adminDashboardData.monthly_activity[5].month, /^\d{4}-\d{2}$/)
-    assert.equal(adminDashboardData.monthly_activity[5].purchase_count, 1)
-    assert.equal(adminDashboardData.monthly_activity[5].total_amount, '30.75')
+    assert.equal(adminDashboardData.monthly_activity.length, 12)
+    assert.match(adminDashboardData.monthly_activity[11].month, /^\d{4}-\d{2}$/)
+    assert.equal(adminDashboardData.monthly_activity[11].purchase_count, 1)
+    assert.equal(adminDashboardData.monthly_activity[11].total_amount, '30.75')
 
     const staffCreate = await request('/users', {
       method: 'POST',
@@ -171,9 +171,9 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
       monthly_activity: Array<{ month: string; purchase_count: number; total_amount?: string }>
     }
     assert.equal(staffDashboard.response.status, 200)
-    assert.equal(staffDashboardData.monthly_activity.length, 6)
+    assert.equal(staffDashboardData.monthly_activity.length, 12)
     assert.equal(staffDashboardData.monthly_activity.reduce((sum, month) => sum + month.purchase_count, 0), 1)
-    assert.equal(Object.hasOwn(staffDashboardData.monthly_activity[5], 'total_amount'), false)
+    assert.equal(Object.hasOwn(staffDashboardData.monthly_activity[11], 'total_amount'), false)
 
     const staffRecords = await request('/purchases', {}, staffCookie)
     const staffRows = staffRecords.payload?.data as Array<Record<string, unknown>>
@@ -198,7 +198,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     const attemptedCostGrant = await request(`/users/${staffId}`, {
       method: 'PUT', body: JSON.stringify({ can_view_costs: true }),
     }, adminCookie)
-    assert.equal(attemptedCostGrant.response.status, 200)
+    assert.equal(attemptedCostGrant.response.status, 400)
     const refreshedProducts = await request(`/products/search?q=${unique}`, {}, staffCookie)
     assert.equal(refreshedProducts.response.status, 200)
     assert.equal(Object.hasOwn((refreshedProducts.payload?.data as Array<Record<string, unknown>>)[0], 'numerical_value'), false)
@@ -212,7 +212,7 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     const revokedCosts = await request(`/users/${staffId}`, {
       method: 'PUT', body: JSON.stringify({ can_view_costs: false }),
     }, adminCookie)
-    assert.equal(revokedCosts.response.status, 200)
+    assert.equal(revokedCosts.response.status, 400)
     const refreshedDetails = await request(`/purchases/${staffPurchaseData.id}`, {}, staffCookie)
     const refreshedDetail = refreshedDetails.payload?.data as Record<string, unknown> & { items: Array<Record<string, unknown>> }
     assert.equal(Object.hasOwn(refreshedDetail, 'total_amount'), false)

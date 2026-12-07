@@ -1,3 +1,4 @@
+import type { Worksheet } from 'exceljs'
 import { api } from './api'
 import type { PageResult } from './types'
 
@@ -8,11 +9,35 @@ type ExcelColumn<T> = {
   numberFormat?: string
 }
 
+export function addGrandTotalRow<T>(
+  worksheet: Worksheet,
+  rows: T[],
+  columns: ExcelColumn<T>[],
+  grandTotal: { columnLabel: string; value: (row: T) => string | undefined },
+) {
+  const totalColumnIndex = columns.findIndex((column) => column.label === grandTotal.columnLabel)
+  if (totalColumnIndex < 0) throw new Error('Grand total column is missing.')
+  const totalCents = rows.reduce((sum, row) => {
+    const amount = grandTotal.value(row)
+    if (!amount || !/^\d+(?:\.\d{1,2})?$/.test(amount)) throw new Error('Invalid amount in export.')
+    const [whole, fraction = ''] = amount.split('.')
+    return sum + BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'))
+  }, 0n)
+  const totalRow = worksheet.addRow(columns.map((_, index) =>
+    index === 0 ? 'Grand total' : index === totalColumnIndex ? Number(totalCents) / 100 : '',
+  ))
+  totalRow.font = { bold: true }
+  totalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }
+  totalRow.height = 26
+  totalRow.getCell(totalColumnIndex + 1).numFmt = columns[totalColumnIndex].numberFormat ?? '#,##0.00'
+}
+
 export async function downloadAllPagesXlsx<T>(
   path: string,
   filename: string,
   sheetName: string,
   columns: ExcelColumn<T>[],
+  grandTotal?: { columnLabel: string; value: (row: T) => string | undefined },
 ) {
   const params = new URLSearchParams(path.includes('?') ? path.slice(path.indexOf('?') + 1) : '')
   params.set('page', '1')
@@ -49,6 +74,8 @@ export async function downloadAllPagesXlsx<T>(
   worksheet.addRow(columns.map((column) => column.label))
   for (const row of rows) worksheet.addRow(columns.map((column) => column.value(row) ?? ''))
 
+  if (grandTotal) addGrandTotalRow(worksheet, rows, columns, grandTotal)
+
   const header = worksheet.getRow(1)
   header.height = 30
   header.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 9 }
@@ -70,7 +97,7 @@ export async function downloadAllPagesXlsx<T>(
   }
 
   worksheet.views = [{ state: 'frozen', ySplit: 1 }]
-  worksheet.autoFilter = { from: 'A1', to: `${worksheet.getColumn(columns.length).letter}1` }
+  worksheet.autoFilter = { from: 'A1', to: `${worksheet.getColumn(columns.length).letter}${rows.length + 1}` }
   worksheet.pageSetup.printTitlesRow = '1:1'
   if (worksheet.rowCount) worksheet.pageSetup.printArea = `A1:${worksheet.getColumn(columns.length).letter}${worksheet.rowCount}`
 

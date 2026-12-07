@@ -99,7 +99,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
         { label: 'Encoded line total', width: 18, value: (row: PurchaseExportItem) => encodeCostAmount(row.line_total_amount) },
         { label: 'Numeric line total', width: 17, value: (row: PurchaseExportItem) => Number(row.line_total_amount ?? 0), numberFormat: '₱#,##0.00' },
       ] : []),
-    ])
+    ], user.can_view_costs ? { columnLabel: 'Numeric line total', value: (row) => row.line_total_amount } : undefined)
   }
 
   async function toggleDetails(id: string) {
