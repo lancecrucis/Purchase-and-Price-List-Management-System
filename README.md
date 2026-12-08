@@ -35,6 +35,10 @@ Deploy the React frontend and Express API together as **one Render Web Service**
 
 The app has no email recovery or self-service password reset. If the client loses the admin password, an owner/operator with private access to the API environment can set a new `ADMIN_PASSWORD` there and run `npm run db:reset-admin-password` against the same database. This forces a password change the next time the admin signs in. Send the temporary password privately and remove it from the host environment or replace it with a fresh random value after use. Hosting account recovery codes should be stored by the client in a password manager; they are not an alternate app password.
 
+### Updating an existing client installation
+
+The admin receipt correction feature requires migration `007_purchase_corrections`. Back up the client database, then run `npm run db:migrate` with `DATABASE_URL` pointing to that database **before deploying the new code**. Do not run `db:seed` or `db:prepare-handoff` for an update. The health check returns 503 until migration 007 is applied. After deployment, verify an admin can correct a test receipt and view its history, while staff can view the corrected receipt but cannot edit it or read cost history.
+
 ### Clearing a database for a fresh handoff
 
 Prefer creating a new empty production database. If you intentionally need to clear sample data from a database that already has exactly one active admin and no active staff, first point `DATABASE_URL` at that database, set `EXPECTED_DATABASE_NAME` to its exact name, and set `CONFIRM_FRESH_DATABASE=YES`. Then run:

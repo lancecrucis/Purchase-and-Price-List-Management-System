@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Pagination } from '../components/Pagination'
+import { PurchaseCorrectionDialog } from '../components/PurchaseCorrectionDialog'
 import { SortSelect } from '../components/SortSelect'
 import { api } from '../lib/api'
 import { downloadAllPages } from '../lib/csv'
 import { downloadAllPagesXlsx } from '../lib/xlsx'
 import { formatManilaDate, formatMoney, sellingLineTotal } from '../lib/format'
 import { encodeCostAmount } from '../lib/cost-code'
-import type { PageResult, PurchaseDetail, PurchaseSummary, StaffUser, User } from '../lib/types'
+import type { PageResult, PurchaseCorrection, PurchaseDetail, PurchaseSummary, StaffUser, User } from '../lib/types'
 
 type PurchaseExportItem = {
   reference_number: string
@@ -21,11 +22,21 @@ type PurchaseExportItem = {
   line_total_amount?: string
 }
 
+const correctionReasons: Record<PurchaseCorrection['reason'], string> = {
+  wrong_product: 'Wrong product',
+  wrong_quantity: 'Wrong quantity',
+  item_added_or_removed: 'Item added or removed',
+  other: 'Other reason',
+}
+
 export function PurchaseRecordsPage({ user }: { user: User }) {
   const [records, setRecords] = useState<PageResult<PurchaseSummary> | null>(null)
   const [staff, setStaff] = useState<StaffUser[]>([])
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [details, setDetails] = useState<PurchaseDetail | null>(null)
+  const [corrections, setCorrections] = useState<PurchaseCorrection[]>([])
+  const [editing, setEditing] = useState<PurchaseDetail | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [staffId, setStaffId] = useState('')
@@ -49,7 +60,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
     api<PageResult<PurchaseSummary>>(`/purchases?${params}`)
       .then(setRecords)
       .catch(() => setError('Could not load purchase records. Check the date filters and try again.'))
-  }, [page, dateFrom, dateTo, staffId, user.role, sortBy, sortDirection])
+  }, [page, dateFrom, dateTo, staffId, user.role, sortBy, sortDirection, refreshKey])
 
   function changeSort(field: string) {
     const [nextField, nextDirection] = field.split(':')
@@ -110,15 +121,39 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
     if (expandedId === id) {
       setExpandedId(null)
       setDetails(null)
+      setCorrections([])
       return
     }
     setExpandedId(id)
     setDetails(null)
+    setCorrections([])
     try {
-      const result = await api<{ data: PurchaseDetail }>(`/purchases/${id}`)
-      setDetails(result.data)
+      const [detailResult, historyResult] = await Promise.all([
+        api<{ data: PurchaseDetail }>(`/purchases/${id}`),
+        user.role === 'admin'
+          ? api<{ data: PurchaseCorrection[] }>(`/purchases/${id}/corrections`)
+          : Promise.resolve({ data: [] as PurchaseCorrection[] }),
+      ])
+      setDetails(detailResult.data)
+      setCorrections(historyResult.data)
     } catch {
       setError('Could not load the purchase details. Try opening the record again.')
+    }
+  }
+
+  async function correctionSaved() {
+    if (!editing) return
+    setEditing(null)
+    setRefreshKey((key) => key + 1)
+    try {
+      const [detailResult, historyResult] = await Promise.all([
+        api<{ data: PurchaseDetail }>(`/purchases/${editing.id}`),
+        api<{ data: PurchaseCorrection[] }>(`/purchases/${editing.id}/corrections`),
+      ])
+      setDetails(detailResult.data)
+      setCorrections(historyResult.data)
+    } catch {
+      setError('Correction saved. Reload the page to see the updated receipt.')
     }
   }
 
@@ -145,7 +180,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
             </tr>
             {expandedId === record.id && <tr className="details-row" key={`${record.id}-detail`}><td colSpan={user.can_view_costs ? 6 : 4}>
               {details?.id === record.id && <article className="purchase-receipt">
-                <header className="purchase-receipt-heading"><div><span>PURCHASE RECEIPT</span><strong>{record.reference_number}</strong></div><div className="purchase-receipt-actions"><div><span>{formatManilaDate(record.created_at)}</span><strong>{record.staff_name ?? ''}</strong></div><button className="secondary-button no-print" type="button" onClick={() => window.print()}>Print receipt</button></div></header>
+                <header className="purchase-receipt-heading"><div><span>PURCHASE RECEIPT</span><strong>{record.reference_number}</strong>{details.corrected_at && <span className="receipt-corrected">Corrected</span>}</div><div className="purchase-receipt-actions"><div><span>{formatManilaDate(record.created_at)}</span><strong>{record.staff_name ?? ''}</strong></div>{user.role === 'admin' && <button className="secondary-button no-print" type="button" onClick={() => setEditing(details)}>Edit receipt</button>}<button className="secondary-button no-print" type="button" onClick={() => window.print()}>Print receipt</button></div></header>
                 <div className="detail-table-wrap"><table className="detail-table">
                 <thead><tr><th>QTY</th><th>BOX/PC</th><th>PRODUCTS</th>{user.can_view_costs && <th>UNIT COST</th>}<th>SELLING PRICE</th>{user.can_view_costs && <th>TOTAL AMOUNT</th>}</tr></thead>
                 <tbody>{details.items.map((item) => <tr key={item.id}>
@@ -156,6 +191,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
                 </tr>)}</tbody>
                 </table></div>
                 {user.can_view_costs && <footer className="purchase-receipt-total"><span>Total amount</span><div className="encoded-cost-cell"><strong>{encodeCostAmount(details.total_amount)}</strong><span>{formatMoney(details.total_amount)}</span></div></footer>}
+                {user.role === 'admin' && corrections.length > 0 && <section className="correction-history no-print"><h3>Correction history</h3>{corrections.map((correction) => <details key={correction.id}><summary>Revision {correction.revision} · {correctionReasons[correction.reason]} · {correction.admin_name} · {formatManilaDate(correction.created_at)}</summary><p>{correction.other_reason || correctionReasons[correction.reason]}</p><p>Original total {formatMoney(correction.before_total)} → Corrected total {formatMoney(correction.after_total)}</p><div className="correction-history-changes"><div><strong>Before</strong><ul>{correction.before_items.map((item, index) => <li key={index}>{item.quantity} × {item.product_name_snapshot} · {formatMoney(item.numerical_unit_cost_snapshot)}</li>)}</ul></div><div><strong>After</strong><ul>{correction.after_items.map((item, index) => <li key={index}>{item.quantity} × {item.product_name_snapshot} · {formatMoney(item.numerical_unit_cost_snapshot)}</li>)}</ul></div></div></details>)}</section>}
               </article>}
             </td></tr>}
           </Fragment>)}</tbody>
@@ -163,6 +199,7 @@ export function PurchaseRecordsPage({ user }: { user: User }) {
       </div>
       {records?.data.length === 0 && <p className="analytics-muted">No purchase records found. Try changing the dates or record a new purchase.</p>}
       {records && <Pagination page={records.page} pageSize={records.page_size} total={records.total} onPageChange={setPage} />}
+      {editing && <PurchaseCorrectionDialog key={`${editing.id}-${editing.revision}`} purchase={editing} onClose={() => setEditing(null)} onSaved={correctionSaved} />}
     </div>
   )
 }

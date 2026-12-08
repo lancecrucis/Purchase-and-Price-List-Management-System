@@ -2,7 +2,7 @@ import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import { pool } from './pool.js'
 
-const migrations = ['001_initial', '002_staff_details', '003_remove_code_name', '004_encode_existing_costs', '005_cost_digit_mapping', '006_admin_first_login_password'] as const
+const migrations = ['001_initial', '002_staff_details', '003_remove_code_name', '004_encode_existing_costs', '005_cost_digit_mapping', '006_admin_first_login_password', '007_purchase_corrections'] as const
 
 async function migrate() {
   await pool.query(`

@@ -52,7 +52,24 @@ export type PurchaseItem = {
   total_amount?: string
 }
 
-export type PurchaseDetail = PurchaseSummary & { items: PurchaseItem[] }
+export type PurchaseDetail = PurchaseSummary & {
+  items: PurchaseItem[]
+  corrected_at: string | null
+  revision: number
+}
+
+export type PurchaseCorrection = {
+  id: string
+  reason: 'wrong_product' | 'wrong_quantity' | 'item_added_or_removed' | 'other'
+  other_reason: string | null
+  before_items: PurchaseItem[]
+  after_items: PurchaseItem[]
+  before_total: string
+  after_total: string
+  revision: number
+  created_at: string
+  admin_name: string
+}
 
 export type StaffUser = User & {
   email: string | null

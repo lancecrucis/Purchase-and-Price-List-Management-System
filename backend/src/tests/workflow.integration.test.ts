@@ -195,6 +195,61 @@ test('admin and staff purchase workflow enforces access and preserves snapshots'
     const crossUserDetail = await request(`/purchases/${adminPurchaseData.id}`, {}, staffCookie)
     assert.equal(crossUserDetail.response.status, 404)
 
+    const deniedCorrection = await request(`/purchases/${staffPurchaseData.id}`, {
+      method: 'PATCH', body: JSON.stringify({
+        expected_revision: 0, items: [{ product_id: productId, quantity: 3 }], reason: 'wrong_quantity',
+      }),
+    }, staffCookie)
+    assert.equal(deniedCorrection.response.status, 403)
+    const corrected = await request(`/purchases/${staffPurchaseData.id}`, {
+      method: 'PATCH', body: JSON.stringify({
+        expected_revision: 0, items: [{ product_id: productId, quantity: 3 }], reason: 'wrong_quantity',
+      }),
+    }, adminCookie)
+    assert.equal(corrected.response.status, 200)
+    assert.equal((corrected.payload?.data as { total_amount: string }).total_amount, '61.50')
+    const correctedStaffDetail = await request(`/purchases/${staffPurchaseData.id}`, {}, staffCookie)
+    const correctedStaffData = correctedStaffDetail.payload?.data as Record<string, unknown> & { items: Array<Record<string, unknown>> }
+    assert.equal(correctedStaffData.items[0].quantity, 3)
+    assert.ok(correctedStaffData.corrected_at)
+    assert.equal(Object.hasOwn(correctedStaffData, 'total_amount'), false)
+    assert.equal(Object.hasOwn(correctedStaffData.items[0], 'numerical_unit_cost_snapshot'), false)
+    const deniedHistory = await request(`/purchases/${staffPurchaseData.id}/corrections`, {}, staffCookie)
+    assert.equal(deniedHistory.response.status, 403)
+    const history = await request(`/purchases/${staffPurchaseData.id}/corrections`, {}, adminCookie)
+    const historyRows = history.payload?.data as Array<{ before_total: string; after_total: string; reason: string }>
+    assert.equal(historyRows.length, 1)
+    assert.equal(historyRows[0].before_total, '41.00')
+    assert.equal(historyRows[0].after_total, '61.50')
+    assert.equal(historyRows[0].reason, 'wrong_quantity')
+    const staleCorrection = await request(`/purchases/${staffPurchaseData.id}`, {
+      method: 'PATCH', body: JSON.stringify({
+        expected_revision: 0, items: [{ product_id: productId, quantity: 4 }], reason: 'wrong_quantity',
+      }),
+    }, adminCookie)
+    assert.equal(staleCorrection.response.status, 409)
+
+    const replacementProduct = await request('/products', {
+      method: 'POST', body: JSON.stringify({
+        product_name: `${unique} replacement`, category_id: categoryId, unit: 'Each',
+        numerical_value: '5.00', selling_price: '9.00',
+      }),
+    }, adminCookie)
+    assert.equal(replacementProduct.response.status, 201)
+    const replacementId = (replacementProduct.payload?.data as { id: string }).id
+    const replaced = await request(`/purchases/${staffPurchaseData.id}`, {
+      method: 'PATCH', body: JSON.stringify({
+        expected_revision: 1, items: [{ product_id: replacementId, quantity: 1 }],
+        reason: 'other', other_reason: 'Staff reported a mistaken product.',
+      }),
+    }, adminCookie)
+    assert.equal(replaced.response.status, 200)
+    assert.equal((replaced.payload?.data as { total_amount: string }).total_amount, '5.00')
+    const replacedStaffDetail = await request(`/purchases/${staffPurchaseData.id}`, {}, staffCookie)
+    assert.equal((replacedStaffDetail.payload?.data as { items: Array<{ product_name_snapshot: string }> }).items[0].product_name_snapshot, `${unique} replacement`)
+    const finalHistory = await request(`/purchases/${staffPurchaseData.id}/corrections`, {}, adminCookie)
+    assert.equal((finalHistory.payload?.data as unknown[]).length, 2)
+
     const attemptedCostGrant = await request(`/users/${staffId}`, {
       method: 'PUT', body: JSON.stringify({ can_view_costs: true }),
     }, adminCookie)

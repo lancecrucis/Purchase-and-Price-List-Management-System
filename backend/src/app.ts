@@ -47,7 +47,7 @@ app.get('/api/health', async (_request, response) => {
     }
 
     const latestMigration = await pool.query(
-      "SELECT 1 FROM schema_migrations WHERE version = '006_admin_first_login_password'",
+      "SELECT 1 FROM schema_migrations WHERE version = '007_purchase_corrections'",
     )
     if (!latestMigration.rowCount) {
       response.status(503).json({ status: 'not_ready', reason: 'database_migrations_required' })
